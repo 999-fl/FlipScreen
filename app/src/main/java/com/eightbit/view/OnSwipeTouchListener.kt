@@ -37,12 +37,8 @@ open class OnSwipeTouchListener(ctx: Context) : OnTouchListener {
     }
 
     override fun onTouch(v: View, event: MotionEvent): Boolean {
-        return if (event.action == MotionEvent.ACTION_MOVE) {
-            gestureDetector.onTouchEvent(event)
-        } else {
-            v.performClick()
-            false
-        }
+        gestureDetector.onTouchEvent(event)
+        return false
     }
 
     private inner class GestureListener : SimpleOnGestureListener() {

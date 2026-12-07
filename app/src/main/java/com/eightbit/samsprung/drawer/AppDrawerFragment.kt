@@ -29,11 +29,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -41,14 +43,14 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.eightbit.content.ScaledContext
 import com.eightbit.io.Debug
-import com.eightbit.pm.PackageRetriever
 import com.eightbit.samsprung.R
 import com.eightbit.samsprung.SamSprungOverlay
 import com.eightbit.samsprung.settings.Preferences
 import com.eightbit.view.OnSwipeTouchListener
 import com.eightbit.widget.RecyclerViewTouch
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -68,6 +70,7 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
     private lateinit var launcherView: RecyclerView
     private var packReceiver: BroadcastReceiver? = null
+    private var packageLoadJob: Job? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -84,9 +87,22 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
         launcherView = view.findViewById<RecyclerView>(R.id.appsList).apply {
             adapter = DrawerAppAdapter(
-                PackageRetriever(requireActivity()).getFilteredPackageList(),
+                mutableListOf(),
                 this@AppDrawerFragment, requireActivity().packageManager, prefs
             )
+        }
+        updateLayoutManager()
+        LauncherAppCatalog.cachedPackages()?.let {
+            (launcherView.adapter as DrawerAppAdapter).setPackages(it.toMutableList())
+        } ?: run {
+            refreshPackages()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            LauncherAppCatalog.packagesFlow.collect { packages ->
+                if (packages != null && isAdded) {
+                    (launcherView.adapter as DrawerAppAdapter).setPackages(packages.toMutableList())
+                }
+            }
         }
 
         val activity = requireActivity() as SamSprungOverlay
@@ -141,19 +157,23 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
         packReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent) {
-                if (intent.action == Intent.ACTION_PACKAGE_FULLY_REMOVED) {
-                    getFilteredPackageList()
-                } else if (intent.action == Intent.ACTION_PACKAGE_ADDED) {
-                    if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
-                        getFilteredPackageList()
+                if (intent.action != Intent.ACTION_PACKAGE_REMOVED &&
+                    intent.action != Intent.ACTION_PACKAGE_FULLY_REMOVED
+                ) {
+                    intent.data?.schemeSpecificPart?.let {
+                        (launcherView.adapter as DrawerAppAdapter).reloadPackageIcons(it)
                     }
                 }
+                refreshPackages(refresh = true)
             }
         }
 
         IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
             addDataScheme("package")
         }.also {
             ContextCompat.registerReceiver(
@@ -162,31 +182,29 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
-    private fun getFilteredPackageList() {
-        CoroutineScope(Dispatchers.IO).launch(Dispatchers.IO) {
-            val packages = PackageRetriever(requireActivity()).getFilteredPackageList()
-            withContext(Dispatchers.Main) {
-                val adapter = launcherView.adapter as DrawerAppAdapter
-                adapter.setPackages(packages)
-                adapter.notifyDataSetChanged()
-            }
+    private fun refreshPackages(refresh: Boolean = false) {
+        packageLoadJob?.cancel()
+        packageLoadJob = viewLifecycleOwner.lifecycleScope.launch {
+            val context = requireContext().applicationContext
+            val packages = LauncherAppCatalog.getPackages(context, refresh)
+            if (!isAdded || view == null) return@launch
+            (launcherView.adapter as DrawerAppAdapter).setPackages(packages.toMutableList())
         }
     }
 
     private fun onSwipeClosed(recyclerView: RecyclerView) {
         if (recyclerView.layoutManager is LinearLayoutManager) {
             val manager = recyclerView.layoutManager as LinearLayoutManager
-            if (manager.itemCount == 0 || manager.findFirstCompletelyVisibleItemPosition() == 0) {
+            if (manager.itemCount == 0 || manager.findFirstVisibleItemPosition() == 0) {
                 val activity = requireActivity() as SamSprungOverlay
-                activity.closeMainDrawer()
+                activity.showHomePage()
             }
         }
         if (recyclerView.layoutManager is GridLayoutManager) {
             val manager = recyclerView.layoutManager as GridLayoutManager
-            if (manager.itemCount == 0 || manager.findFirstCompletelyVisibleItemPosition() == 0) {
+            if (manager.itemCount == 0 || manager.findFirstVisibleItemPosition() == 0) {
                 val activity = requireActivity() as SamSprungOverlay
-                activity.closeMainDrawer()
+                activity.showHomePage()
             }
         }
     }
@@ -205,22 +223,67 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
     override fun onAppClicked(resolveInfo: ResolveInfo, position: Int) {
         launcherManager.launchResolveInfo(resolveInfo)
-        if (this::launcherView.isInitialized) getFilteredPackageList()
+    }
+
+    override fun onAppLongClicked(resolveInfo: ResolveInfo, position: Int) {
+        val favorites = prefs.getStringSet(Preferences.prefFavorites, emptySet())
+            .orEmpty().toMutableSet()
+        val packageName = resolveInfo.activityInfo.packageName
+        val added = favorites.add(packageName)
+        if (!added) {
+            favorites.remove(packageName)
+        }
+        prefs.edit().putStringSet(Preferences.prefFavorites, favorites).apply()
+        val packageManager = requireActivity().packageManager
+        viewLifecycleOwner.lifecycleScope.launch {
+            val label = withContext(Dispatchers.IO) {
+                try {
+                    resolveInfo.loadLabel(packageManager)
+                } catch (_: Exception) {
+                    packageName
+                }
+            }
+            val message = getString(
+                if (added) R.string.favorite_added else R.string.favorite_removed, label
+            )
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        if (prefs.getBoolean(Preferences.prefLayout, true)) {
+        updateLayoutManager()
+    }
+
+    private var configuredGridLayout: Boolean? = null
+
+    private fun updateLayoutManager() {
+        val isGrid = prefs.getBoolean(Preferences.prefLayout, true)
+        if (configuredGridLayout == isGrid) return
+        val layoutChanged = configuredGridLayout != null
+        while (launcherView.itemDecorationCount > 0) {
+            launcherView.removeItemDecorationAt(0)
+        }
+        if (isGrid) {
             launcherView.layoutManager = GridLayoutManager(activity, getColumnCount())
         } else {
             launcherView.layoutManager = LinearLayoutManager(activity)
             launcherView.addItemDecoration(DividerItemDecoration(activity,
                 DividerItemDecoration.VERTICAL))
         }
+        configuredGridLayout = isGrid
+        if (layoutChanged) {
+            launcherView.adapter?.notifyItemRangeChanged(
+                0, launcherView.adapter?.itemCount ?: 0
+            )
+        }
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        packageLoadJob?.cancel()
+        packageLoadJob = null
+        (launcherView.adapter as? DrawerAppAdapter)?.cancelLoads()
         try { requireActivity().unregisterReceiver(packReceiver) } catch (_: Exception) { }
+        super.onDestroyView()
     }
 }

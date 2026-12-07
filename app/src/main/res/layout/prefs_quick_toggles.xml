@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="4dp"
+        android:text="@string/quick_toggle_options"
+        android:textColor="?android:textColorPrimary"
+        android:textSize="16sp" />
+
+    <LinearLayout
+        android:id="@+id/quick_wifi_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_wifi_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_wifi_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_wifi_toggle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/quick_bluetooth_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_bluetooth_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_bluetooth_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_bluetooth_toggle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/quick_nfc_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_nfc_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_nfc_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_nfc_toggle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/quick_sound_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_sound_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_sound_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_sound_toggle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/quick_dnd_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_dnd_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_dnd_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_dnd_toggle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/quick_torch_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_torch_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_torch_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_torch_toggle" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/quick_widgets_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/show_widgets_toggle"
+            android:textColor="?android:textColorPrimary"
+            android:textSize="14sp" />
+
+        <Switch
+            android:id="@+id/quick_widgets_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/show_widgets_toggle" />
+    </LinearLayout>
+</LinearLayout>

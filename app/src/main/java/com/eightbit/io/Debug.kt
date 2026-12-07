@@ -128,7 +128,7 @@ class Debug(private var context: Context) {
                 submitLogcat(context, logText)
                 if (!logText.contains("AndroidRuntime") && context is CoverPreferences) {
                     val activity = context as CoverPreferences
-                    activity.openWikiDrawer()
+                    activity.openWiki()
                 }
             }
         }

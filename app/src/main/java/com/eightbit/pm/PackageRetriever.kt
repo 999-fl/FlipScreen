@@ -87,8 +87,11 @@ class PackageRetriever(val context: Context) {
     }
 
     fun getFilteredPackageList() : MutableList<ResolveInfo> {
-        val packages = if (hasUsageStatistics()) getUsagePackageList() else getPackageList()
-        packages.removeIf { getHiddenPackages().contains(it.activityInfo.packageName) }
+        val packages = if (
+            prefs.getBoolean(Preferences.prefRecentSort, true) && hasUsageStatistics()
+        ) getUsagePackageList() else getPackageList()
+        val hiddenPackages = getHiddenPackages()
+        packages.removeIf { it.activityInfo.packageName in hiddenPackages }
         return packages
     }
 

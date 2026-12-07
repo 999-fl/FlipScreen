@@ -51,6 +51,7 @@ import android.view.animation.TranslateAnimation
 import android.widget.*
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ContextThemeWrapper
@@ -60,6 +61,7 @@ import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.*
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
@@ -70,6 +72,7 @@ import com.eightbit.io.Debug
 import com.eightbit.material.IconifiedSnackbar
 import com.eightbit.os.Version
 import com.eightbit.samsprung.drawer.CoverStateAdapter
+import com.eightbit.samsprung.drawer.LauncherAppCatalog
 import com.eightbit.samsprung.drawer.LauncherManager
 import com.eightbit.samsprung.drawer.PanelWidgetManager
 import com.eightbit.samsprung.drawer.panels.*
@@ -209,6 +212,11 @@ class SamSprungOverlay : AppCompatActivity() {
 
         ScaledContext(this).internal(1.5f).setTheme(R.style.Theme_Launcher_NoActionBar)
         setContentView(R.layout.home_main_view)
+        lifecycleScope.launch {
+            LauncherAppCatalog.getPackages(
+                applicationContext, refresh = LauncherAppCatalog.cachedPackages() != null
+            )
+        }
 
         IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -325,12 +333,15 @@ class SamSprungOverlay : AppCompatActivity() {
         }
 
         val clock = findViewById<TextClock>(R.id.clock_status)
+        val date = findViewById<TextClock>(R.id.date_status)
         toolbar = findViewById(R.id.toolbar)
         toolbar.inflateMenu(R.menu.cover_quick_toggles)
 
         var color = configureMenuIcons(toolbar)
         batteryLevel.setTextColor(color)
         clock.setTextColor(color)
+        date.setTextColor(color)
+        applyClockPreferences()
 
         val bottomSheet = findViewById<View>(R.id.bottom_sheet)
 
@@ -520,6 +531,7 @@ class SamSprungOverlay : AppCompatActivity() {
                             color = configureMenuIcons(toolbar)
                             batteryLevel.setTextColor(color)
                             clock.setTextColor(color)
+                            date.setTextColor(color)
                             setKeyguardStatus(keyguardManager, buttonAuth)
                         }
                     }
@@ -547,7 +559,7 @@ class SamSprungOverlay : AppCompatActivity() {
         if (prefs.getBoolean(getString(R.string.toggle_widgets).toPref, true)) {
             toolbar.findViewById<View>(R.id.toggle_widgets)
                 .setOnLongClickListener(View.OnLongClickListener {
-                if (viewPager.currentItem > 1) {
+                if (viewPager.currentItem >= CoverStateAdapter.FIRST_PANEL_PAGE) {
                     toolbar.menu.findItem(R.id.toggle_widgets)
                         .setIcon(R.drawable.ic_delete_forever_24dp)
                     if (prefs.getBoolean(Preferences.prefReacts, true))
@@ -569,7 +581,7 @@ class SamSprungOverlay : AppCompatActivity() {
                                 WidgetModel.deleteItemFromDatabase(
                                     applicationContext, widget
                                 )
-                                viewPager.setCurrentItem(1, true)
+                                viewPager.setCurrentItem(CoverStateAdapter.HOME_PAGE, true)
                             }
                         }
                     }
@@ -592,6 +604,7 @@ class SamSprungOverlay : AppCompatActivity() {
         launcherManager = LauncherManager(this)
 
         viewPager = findViewById(R.id.pager)
+        viewPager.offscreenPageLimit = CoverStateAdapter.APP_DRAWER_PAGE
         viewPager.adapter = pagerAdapter
         viewPager.setPageTransformer(when (prefs.getInt(Preferences.prefPaging, 0)) {
             0 -> CardFlipTransformer().apply { isScalable = false }
@@ -607,10 +620,10 @@ class SamSprungOverlay : AppCompatActivity() {
         viewPager.registerOnPageChangeCallback(object: ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
-                getSearchView()?.isGone = position != 1
+                getSearchView()?.isGone = position != CoverStateAdapter.APP_DRAWER_PAGE
                 setScreenTimeout(findViewById(R.id.bottom_sheet_main))
                 with(prefs.edit()) {
-                    putInt(Preferences.prefViewer, position)
+                    putInt(Preferences.prefCoverViewer, position)
                     apply()
                 }
             }
@@ -674,8 +687,23 @@ class SamSprungOverlay : AppCompatActivity() {
                             fakeOverlay.visibility = View.GONE
                             menuButton.hide()
                             coordinator.visibility = View.VISIBLE
-                            val index = prefs.getInt(Preferences.prefViewer, viewPager.currentItem)
-                            viewPager.setCurrentItem(if (index < 2) 1 else index, false)
+                            val index = prefs.getInt(
+                                Preferences.prefCoverViewer,
+                                when (val legacyIndex = prefs.getInt(
+                                    Preferences.prefViewer, CoverStateAdapter.HOME_PAGE
+                                )) {
+                                    1 -> CoverStateAdapter.APP_DRAWER_PAGE
+                                    in CoverStateAdapter.APP_DRAWER_PAGE until
+                                            CoverStateAdapter.FIRST_PANEL_PAGE ->
+                                        CoverStateAdapter.FIRST_PANEL_PAGE
+                                    else -> if (legacyIndex >= CoverStateAdapter.FIRST_PANEL_PAGE) {
+                                        legacyIndex + 1
+                                    } else {
+                                        CoverStateAdapter.HOME_PAGE
+                                    }
+                                }
+                            )
+                            viewPager.setCurrentItem(index, false)
                         }
                     }
                 }
@@ -683,6 +711,17 @@ class SamSprungOverlay : AppCompatActivity() {
         }
         setScreenTimeout(findViewById(R.id.bottom_sheet_main))
         showBottomHandle(bottomHandle, menuButton)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    viewPager.currentItem != CoverStateAdapter.HOME_PAGE ->
+                        viewPager.setCurrentItem(CoverStateAdapter.HOME_PAGE, true)
+                    bottomSheetBehaviorMain.state != BottomSheetBehavior.STATE_COLLAPSED ->
+                        closeMainDrawer()
+                    else -> onStopOverlay()
+                }
+            }
+        })
 
         findViewById<AnimatedLinearLayout>(R.id.update_notice).isGone = true
 
@@ -781,6 +820,14 @@ class SamSprungOverlay : AppCompatActivity() {
 
     fun closeMainDrawer() {
         bottomSheetBehaviorMain.state = BottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    fun showHomePage() {
+        viewPager.setCurrentItem(CoverStateAdapter.HOME_PAGE, true)
+    }
+
+    fun showAppDrawerPage() {
+        viewPager.setCurrentItem(CoverStateAdapter.APP_DRAWER_PAGE, true)
     }
 
     fun getCoordinator() : CoordinatorLayout {
@@ -1222,11 +1269,40 @@ class SamSprungOverlay : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyClockPreferences()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    private fun applyClockPreferences() {
+        val clock = findViewById<TextClock>(R.id.clock_status) ?: return
+        val date = findViewById<TextClock>(R.id.date_status) ?: return
+        when (prefs.getInt(Preferences.prefClockStyle, 0)) {
+            1 -> {
+                clock.format12Hour = "h:mm a"
+                clock.format24Hour = "h:mm a"
+            }
+            2 -> {
+                clock.format12Hour = "HH:mm"
+                clock.format24Hour = "HH:mm"
+            }
+            else -> {
+                clock.format12Hour = "h:mm a"
+                clock.format24Hour = "HH:mm"
+            }
+        }
+        val datePattern = when (prefs.getInt(Preferences.prefDateStyle, 0)) {
+            1 -> "MMM d"
+            2 -> "EEEE, MMMM d"
+            else -> "EEE, MMM d"
+        }
+        date.format12Hour = datePattern
+        date.format24Hour = datePattern
+        clock.isVisible = prefs.getBoolean(Preferences.prefClockVisible, true)
+        date.isVisible = prefs.getBoolean(Preferences.prefDateVisible, true)
     }
 
     override fun onStop() {

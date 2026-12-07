@@ -13,8 +13,8 @@
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/hiddenItemImage"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginStart="4dp"
             android:layout_gravity="center"
             android:contentDescription="@string/description_icon" />
@@ -25,17 +25,25 @@
             android:layout_weight="1"
             android:paddingStart="8dp"
             android:paddingEnd="0dp"
-            android:textSize="24sp"
+            android:maxLines="2"
+            android:textSize="14sp"
             android:textColor="?android:textColorPrimary"
             android:layout_gravity="center"
             android:gravity="center"
             android:layout_height="wrap_content" />
 
     <Switch
-        android:id="@+id/hiddenItemSwitch"
-        android:layout_width="56dp"
+        android:id="@+id/favoriteItemSwitch"
+        android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/manage_favourite"
+        tools:ignore="UseSwitchCompatOrMaterialXml" />
+
+    <Switch
+        android:id="@+id/hiddenItemSwitch"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:contentDescription="@string/app_visibility"
         android:layout_gravity="end|center_vertical"
         tools:ignore="UseSwitchCompatOrMaterialXml" />
 </LinearLayout>
