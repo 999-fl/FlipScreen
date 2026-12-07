@@ -14,10 +14,11 @@
 
 package com.eightbit.samsprung.drawer
 
-import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.graphics.drawable.Drawable
+import android.util.LruCache
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
@@ -26,6 +27,8 @@ import android.widget.Filter
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.AsyncListDiffer
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.eightbit.samsprung.R
 import com.eightbit.samsprung.settings.Preferences
@@ -36,33 +39,34 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DrawerAppAdapter(
-    private var packages: MutableList<ResolveInfo>,
+    packages: MutableList<ResolveInfo>,
     private val listener: OnAppClickListener,
     private val packageManager: PackageManager,
     private val prefs: SharedPreferences,
     private val isHome: Boolean = false
 ) : RecyclerView.Adapter<DrawerAppAdapter.AppViewHolder>() {
+    private var packages: List<ResolveInfo> = packages.toList()
+    private val differ = AsyncListDiffer(this, DIFF_CALLBACK)
     private var filter: PackageFilter? = null
-    private var filteredData: MutableList<ResolveInfo>
     private val activeHolders = mutableSetOf<AppViewHolder>()
     private var currentQuery = ""
 
     fun setPackages(packages: MutableList<ResolveInfo>) {
-        this.packages = packages
+        this.packages = packages.toList()
         if (currentQuery.isBlank()) {
-            filteredData = packages
-            notifyDataSetChanged()
+            differ.submitList(this.packages)
         } else {
             getFilter()?.filter(currentQuery)
         }
     }
 
     override fun getItemCount(): Int {
-        return filteredData.size
+        return differ.currentList.size
     }
 
     override fun getItemId(i: Int): Long {
-        return filteredData[i].labelRes.toLong()
+        val app = differ.currentList[i]
+        return "${app.activityInfo.packageName}/${app.activityInfo.name}".hashCode().toLong()
     }
 
     private fun isGridLayout(): Boolean = if (isHome) {
@@ -72,14 +76,6 @@ class DrawerAppAdapter(
     }
 
     override fun getItemViewType(position: Int): Int = if (isGridLayout()) 1 else 0
-
-    private fun getItem(i: Int): ResolveInfo {
-        return filteredData[i]
-    }
-
-    init {
-        filteredData = packages
-    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
         return if (viewType == 1)
@@ -119,7 +115,7 @@ class DrawerAppAdapter(
 
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
         activeHolders.add(holder)
-        holder.bind(getItem(position))
+        holder.bind(differ.currentList[position])
     }
 
     fun cancelLoads() {
@@ -132,6 +128,13 @@ class DrawerAppAdapter(
         getFilter()?.filter(query)
     }
 
+    fun reloadPackageIcons(packageName: String) {
+        invalidatePackageIcons(packageName)
+        differ.currentList.forEachIndexed { index, app ->
+            if (app.activityInfo.packageName == packageName) notifyItemChanged(index)
+        }
+    }
+
     private fun getFilter(): PackageFilter? {
         filter = filter ?: PackageFilter()
         return filter
@@ -142,13 +145,14 @@ class DrawerAppAdapter(
             val query = constraint?.toString() ?: ""
             val filterResults = FilterResults()
             val queryText = query.trim { it <= ' ' }.lowercase()
+            val source = packages
             if (queryText.isBlank()) {
-                filterResults.count = packages.size
-                filterResults.values = packages
+                filterResults.count = source.size
+                filterResults.values = source
                 return filterResults
             }
             val tempList: MutableList<ResolveInfo> = mutableListOf()
-            for (app in packages) {
+            for (app in source) {
                 val label = try {
                     app.loadLabel(packageManager)
                 } catch (_: Exception) {
@@ -162,16 +166,13 @@ class DrawerAppAdapter(
             return filterResults
         }
 
-        @SuppressLint("NotifyDataSetChanged")
         override fun publishResults(charSequence: CharSequence, filterResults: FilterResults) {
             if (charSequence.toString() != currentQuery) return
-            if (filteredData === filterResults.values) return
-            val results: MutableList<ResolveInfo> = mutableListOf()
+            val results = mutableListOf<ResolveInfo>()
             filterResults.values?.let {
                 @Suppress("UNCHECKED_CAST") results.addAll(it as Collection<ResolveInfo>)
             }
-            filteredData = results
-            notifyDataSetChanged()
+            differ.submitList(results)
         }
     }
 
@@ -222,8 +223,12 @@ class DrawerAppAdapter(
                 )
             }
             bindJob = CoroutineScope(Dispatchers.IO).launch {
+                val iconKey = "${resolveInfo.activityInfo.packageName}/${resolveInfo.activityInfo.name}"
                 val icon = try {
-                    resolveInfo.loadIcon(packageManager)
+                    iconCache.get(iconKey)?.newDrawable()?.mutate()
+                        ?: resolveInfo.loadIcon(packageManager).also { drawable ->
+                            drawable.constantState?.let { iconCache.put(iconKey, it) }
+                        }
                 } catch (_: Exception) {
                     null
                 }
@@ -281,5 +286,30 @@ class DrawerAppAdapter(
     interface OnAppClickListener {
         fun onAppClicked(resolveInfo: ResolveInfo, position: Int)
         fun onAppLongClicked(resolveInfo: ResolveInfo, position: Int) {}
+    }
+
+    private companion object {
+        val iconCache = LruCache<String, Drawable.ConstantState>(128)
+
+        fun invalidatePackageIcons(packageName: String?) {
+            if (packageName == null) {
+                iconCache.evictAll()
+            } else {
+                iconCache.snapshot().keys
+                    .filter { it.startsWith("$packageName/") }
+                    .forEach(iconCache::remove)
+            }
+        }
+
+        val DIFF_CALLBACK = object : DiffUtil.ItemCallback<ResolveInfo>() {
+            override fun areItemsTheSame(oldItem: ResolveInfo, newItem: ResolveInfo): Boolean =
+                oldItem.activityInfo.packageName == newItem.activityInfo.packageName &&
+                    oldItem.activityInfo.name == newItem.activityInfo.name
+
+            override fun areContentsTheSame(oldItem: ResolveInfo, newItem: ResolveInfo): Boolean =
+                oldItem.labelRes == newItem.labelRes &&
+                    oldItem.icon == newItem.icon &&
+                    oldItem.activityInfo.enabled == newItem.activityInfo.enabled
+        }
     }
 }

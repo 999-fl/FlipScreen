@@ -33,13 +33,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.eightbit.pm.PackageRetriever
 import com.eightbit.samsprung.R
 import com.eightbit.samsprung.SamSprungOverlay
 import com.eightbit.samsprung.settings.Preferences
 import com.eightbit.view.OnSwipeTouchListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,20 +66,31 @@ class FavoritesFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
         appsView.adapter = DrawerAppAdapter(
             mutableListOf(), this, requireActivity().packageManager, prefs, isHome = true
         )
+        viewLifecycleOwner.lifecycleScope.launch {
+            LauncherAppCatalog.packagesFlow.collect { packages ->
+                if (packages != null && isAdded) {
+                    showFavorites(packages)
+                }
+            }
+        }
         val openDrawerOnSwipe = object : OnSwipeTouchListener(requireContext()) {
             override fun onSwipeTop(): Boolean {
-                if (!appsView.canScrollVertically(1)) {
-                    (activity as? SamSprungOverlay)?.showAppDrawerPage()
-                }
+                (activity as? SamSprungOverlay)?.showAppDrawerPage()
                 return true
             }
         }
-        appsView.setOnTouchListener(openDrawerOnSwipe)
         view.findViewById<View>(R.id.favorites_header).setOnTouchListener(openDrawerOnSwipe)
         emptyView.setOnTouchListener(openDrawerOnSwipe)
 
         packageReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent) {
+                if (intent.action != Intent.ACTION_PACKAGE_REMOVED &&
+                    intent.action != Intent.ACTION_PACKAGE_FULLY_REMOVED
+                ) {
+                    intent.data?.schemeSpecificPart?.let {
+                        (appsView.adapter as DrawerAppAdapter).reloadPackageIcons(it)
+                    }
+                }
                 if ((intent.action == Intent.ACTION_PACKAGE_REMOVED &&
                         !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) ||
                     intent.action == Intent.ACTION_PACKAGE_FULLY_REMOVED
@@ -92,7 +103,7 @@ class FavoritesFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
                         }
                     }
                 }
-                refreshFavorites()
+                refreshFavorites(refresh = true)
             }
         }
         IntentFilter().apply {
@@ -110,26 +121,26 @@ class FavoritesFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
         refreshFavorites()
     }
 
-    private fun refreshFavorites() {
+    private fun refreshFavorites(refresh: Boolean = false) {
         packageLoadJob?.cancel()
         packageLoadJob = viewLifecycleOwner.lifecycleScope.launch {
             val context = requireContext().applicationContext
-            val packages = withContext(Dispatchers.IO) {
-                PackageRetriever(context).getFilteredPackageList()
-            }
-            if (!isAdded || view == null) return@launch
-            val favorites = prefs.getStringSet(Preferences.prefFavorites, emptySet())
-                .orEmpty()
-            val favoritePackages = packages.filter {
+            val packages = LauncherAppCatalog.getPackages(context, refresh)
+            showFavorites(packages)
+        }
+    }
+
+    private suspend fun showFavorites(packages: List<ResolveInfo>) {
+        if (!isAdded || view == null) return
+        val favorites = prefs.getStringSet(Preferences.prefFavorites, emptySet()).orEmpty()
+        val favoritePackages = withContext(Dispatchers.Default) {
+            packages.filter {
                 it.activityInfo.packageName in favorites
             }.distinctBy { it.activityInfo.packageName }
-            (appsView.adapter as DrawerAppAdapter).apply {
-                setPackages(favoritePackages.toMutableList())
-                notifyDataSetChanged()
-            }
-            emptyView.isGone = favoritePackages.isNotEmpty()
-            appsView.isGone = favoritePackages.isEmpty()
         }
+        (appsView.adapter as DrawerAppAdapter).setPackages(favoritePackages.toMutableList())
+        emptyView.isGone = favoritePackages.isNotEmpty()
+        appsView.isGone = favoritePackages.isEmpty()
     }
 
     override fun onAppClicked(resolveInfo: ResolveInfo, position: Int) {

@@ -61,6 +61,7 @@ import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.*
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
@@ -71,6 +72,7 @@ import com.eightbit.io.Debug
 import com.eightbit.material.IconifiedSnackbar
 import com.eightbit.os.Version
 import com.eightbit.samsprung.drawer.CoverStateAdapter
+import com.eightbit.samsprung.drawer.LauncherAppCatalog
 import com.eightbit.samsprung.drawer.LauncherManager
 import com.eightbit.samsprung.drawer.PanelWidgetManager
 import com.eightbit.samsprung.drawer.panels.*
@@ -210,6 +212,11 @@ class SamSprungOverlay : AppCompatActivity() {
 
         ScaledContext(this).internal(1.5f).setTheme(R.style.Theme_Launcher_NoActionBar)
         setContentView(R.layout.home_main_view)
+        lifecycleScope.launch {
+            LauncherAppCatalog.getPackages(
+                applicationContext, refresh = LauncherAppCatalog.cachedPackages() != null
+            )
+        }
 
         IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -597,6 +604,7 @@ class SamSprungOverlay : AppCompatActivity() {
         launcherManager = LauncherManager(this)
 
         viewPager = findViewById(R.id.pager)
+        viewPager.offscreenPageLimit = CoverStateAdapter.APP_DRAWER_PAGE
         viewPager.adapter = pagerAdapter
         viewPager.setPageTransformer(when (prefs.getInt(Preferences.prefPaging, 0)) {
             0 -> CardFlipTransformer().apply { isScalable = false }

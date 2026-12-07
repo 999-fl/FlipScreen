@@ -43,7 +43,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.eightbit.content.ScaledContext
 import com.eightbit.io.Debug
-import com.eightbit.pm.PackageRetriever
 import com.eightbit.samsprung.R
 import com.eightbit.samsprung.SamSprungOverlay
 import com.eightbit.samsprung.settings.Preferences
@@ -51,6 +50,7 @@ import com.eightbit.view.OnSwipeTouchListener
 import com.eightbit.widget.RecyclerViewTouch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -91,7 +91,19 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
                 this@AppDrawerFragment, requireActivity().packageManager, prefs
             )
         }
-        refreshPackages()
+        updateLayoutManager()
+        LauncherAppCatalog.cachedPackages()?.let {
+            (launcherView.adapter as DrawerAppAdapter).setPackages(it.toMutableList())
+        } ?: run {
+            refreshPackages()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            LauncherAppCatalog.packagesFlow.collect { packages ->
+                if (packages != null && isAdded) {
+                    (launcherView.adapter as DrawerAppAdapter).setPackages(packages.toMutableList())
+                }
+            }
+        }
 
         val activity = requireActivity() as SamSprungOverlay
         activity.getSearchView()?.apply {
@@ -145,7 +157,14 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
         packReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent) {
-                refreshPackages()
+                if (intent.action != Intent.ACTION_PACKAGE_REMOVED &&
+                    intent.action != Intent.ACTION_PACKAGE_FULLY_REMOVED
+                ) {
+                    intent.data?.schemeSpecificPart?.let {
+                        (launcherView.adapter as DrawerAppAdapter).reloadPackageIcons(it)
+                    }
+                }
+                refreshPackages(refresh = true)
             }
         }
 
@@ -163,19 +182,13 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
-    private fun refreshPackages() {
+    private fun refreshPackages(refresh: Boolean = false) {
         packageLoadJob?.cancel()
         packageLoadJob = viewLifecycleOwner.lifecycleScope.launch {
             val context = requireContext().applicationContext
-            val packages = withContext(Dispatchers.IO) {
-                PackageRetriever(context).getFilteredPackageList()
-            }
+            val packages = LauncherAppCatalog.getPackages(context, refresh)
             if (!isAdded || view == null) return@launch
-            (launcherView.adapter as DrawerAppAdapter).apply {
-                setPackages(packages)
-                notifyDataSetChanged()
-            }
+            (launcherView.adapter as DrawerAppAdapter).setPackages(packages.toMutableList())
         }
     }
 
@@ -210,7 +223,6 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
     override fun onAppClicked(resolveInfo: ResolveInfo, position: Int) {
         launcherManager.launchResolveInfo(resolveInfo)
-        if (this::launcherView.isInitialized) refreshPackages()
     }
 
     override fun onAppLongClicked(resolveInfo: ResolveInfo, position: Int) {
@@ -240,17 +252,31 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
     override fun onResume() {
         super.onResume()
+        updateLayoutManager()
+    }
+
+    private var configuredGridLayout: Boolean? = null
+
+    private fun updateLayoutManager() {
+        val isGrid = prefs.getBoolean(Preferences.prefLayout, true)
+        if (configuredGridLayout == isGrid) return
+        val layoutChanged = configuredGridLayout != null
         while (launcherView.itemDecorationCount > 0) {
             launcherView.removeItemDecorationAt(0)
         }
-        if (prefs.getBoolean(Preferences.prefLayout, true)) {
+        if (isGrid) {
             launcherView.layoutManager = GridLayoutManager(activity, getColumnCount())
         } else {
             launcherView.layoutManager = LinearLayoutManager(activity)
             launcherView.addItemDecoration(DividerItemDecoration(activity,
                 DividerItemDecoration.VERTICAL))
         }
-        refreshPackages()
+        configuredGridLayout = isGrid
+        if (layoutChanged) {
+            launcherView.adapter?.notifyItemRangeChanged(
+                0, launcherView.adapter?.itemCount ?: 0
+            )
+        }
     }
 
     override fun onDestroyView() {

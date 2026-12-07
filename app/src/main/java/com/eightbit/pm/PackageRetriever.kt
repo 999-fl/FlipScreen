@@ -90,7 +90,8 @@ class PackageRetriever(val context: Context) {
         val packages = if (
             prefs.getBoolean(Preferences.prefRecentSort, true) && hasUsageStatistics()
         ) getUsagePackageList() else getPackageList()
-        packages.removeIf { getHiddenPackages().contains(it.activityInfo.packageName) }
+        val hiddenPackages = getHiddenPackages()
+        packages.removeIf { it.activityInfo.packageName in hiddenPackages }
         return packages
     }
 
