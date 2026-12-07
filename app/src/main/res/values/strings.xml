@@ -71,6 +71,11 @@
     <string name="update_service">%1$s Update Available</string>
 
     <string name="loading_text">Loading&#8230;</string>
+    <string name="favorites_title">Favourites</string>
+    <string name="favorites_swipe_hint">Favourites · Swipe up for all apps</string>
+    <string name="favorites_empty">No favourites yet. Open all apps and long-press an app to add it here.</string>
+    <string name="favorite_added">%1$s added to favourites</string>
+    <string name="favorite_removed">%1$s removed from favourites</string>
 
     <string name="sub_button">%1$s Monthly Donation</string>
     <string name="iap_button">%1$s One-Time Donation</string>

@@ -21,12 +21,13 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 class CoverStateAdapter(fragmentActivity: AppCompatActivity) : FragmentStateAdapter(fragmentActivity) {
     private val mFragments: ArrayList<PanelViewFragment> = arrayListOf()
     private val mFragmentIDs: ArrayList<Int> = arrayListOf()
+    private val home = FavoritesFragment()
     private val noticeList = NotificationFragment()
     private val appDrawer = AppDrawerFragment()
 
     fun addFragment() : Int {
         val fragment = PanelViewFragment()
-        val position = mFragmentIDs.size + 2
+        val position = mFragmentIDs.size + FIRST_PANEL_PAGE
         mFragments.add(fragment)
         notifyItemInserted(position)
         mFragmentIDs.add(position)
@@ -34,7 +35,7 @@ class CoverStateAdapter(fragmentActivity: AppCompatActivity) : FragmentStateAdap
     }
 
     fun removeFragment(fragmentID: Int) {
-        val position = fragmentID - 2
+        val position = fragmentID - FIRST_PANEL_PAGE
         mFragments.removeAt(position)
         mFragmentIDs.removeAt(position)
         mFragments.trimToSize()
@@ -43,26 +44,36 @@ class CoverStateAdapter(fragmentActivity: AppCompatActivity) : FragmentStateAdap
     }
 
     fun getFragment(fragmentID: Int) : PanelViewFragment {
-        return mFragments[fragmentID - 2]
+        return mFragments[fragmentID - FIRST_PANEL_PAGE]
     }
 
     override fun createFragment(position: Int): Fragment {
         return when (position) {
-            0 -> noticeList
-            1 -> appDrawer
-            else -> mFragments[position - 2]
+            HOME_PAGE -> home
+            NOTIFICATIONS_PAGE -> noticeList
+            APP_DRAWER_PAGE -> appDrawer
+            else -> mFragments[position - FIRST_PANEL_PAGE]
         }
     }
 
     override fun getItemId(position: Int): Long {
-        return if (position < 2) position.toLong() else mFragmentIDs[position - 2].toLong()
+        return if (position < FIRST_PANEL_PAGE) position.toLong()
+        else mFragmentIDs[position - FIRST_PANEL_PAGE].toLong()
     }
 
     override fun getItemCount(): Int {
-        return mFragmentIDs.size + 2
+        return mFragmentIDs.size + FIRST_PANEL_PAGE
     }
 
     override fun containsItem(itemId: Long): Boolean {
-        return mFragmentIDs.contains(itemId.toInt())
+        return itemId in HOME_PAGE.toLong()..APP_DRAWER_PAGE.toLong() ||
+                mFragmentIDs.contains(itemId.toInt())
+    }
+
+    companion object {
+        const val HOME_PAGE = 0
+        const val NOTIFICATIONS_PAGE = 1
+        const val APP_DRAWER_PAGE = 2
+        const val FIRST_PANEL_PAGE = 3
     }
 }

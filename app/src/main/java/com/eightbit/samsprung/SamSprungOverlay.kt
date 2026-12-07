@@ -51,6 +51,7 @@ import android.view.animation.TranslateAnimation
 import android.widget.*
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ContextThemeWrapper
@@ -547,7 +548,7 @@ class SamSprungOverlay : AppCompatActivity() {
         if (prefs.getBoolean(getString(R.string.toggle_widgets).toPref, true)) {
             toolbar.findViewById<View>(R.id.toggle_widgets)
                 .setOnLongClickListener(View.OnLongClickListener {
-                if (viewPager.currentItem > 1) {
+                if (viewPager.currentItem >= CoverStateAdapter.FIRST_PANEL_PAGE) {
                     toolbar.menu.findItem(R.id.toggle_widgets)
                         .setIcon(R.drawable.ic_delete_forever_24dp)
                     if (prefs.getBoolean(Preferences.prefReacts, true))
@@ -569,7 +570,7 @@ class SamSprungOverlay : AppCompatActivity() {
                                 WidgetModel.deleteItemFromDatabase(
                                     applicationContext, widget
                                 )
-                                viewPager.setCurrentItem(1, true)
+                                viewPager.setCurrentItem(CoverStateAdapter.HOME_PAGE, true)
                             }
                         }
                     }
@@ -607,7 +608,7 @@ class SamSprungOverlay : AppCompatActivity() {
         viewPager.registerOnPageChangeCallback(object: ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
-                getSearchView()?.isGone = position != 1
+                getSearchView()?.isGone = position != CoverStateAdapter.APP_DRAWER_PAGE
                 setScreenTimeout(findViewById(R.id.bottom_sheet_main))
                 with(prefs.edit()) {
                     putInt(Preferences.prefViewer, position)
@@ -674,8 +675,13 @@ class SamSprungOverlay : AppCompatActivity() {
                             fakeOverlay.visibility = View.GONE
                             menuButton.hide()
                             coordinator.visibility = View.VISIBLE
-                            val index = prefs.getInt(Preferences.prefViewer, viewPager.currentItem)
-                            viewPager.setCurrentItem(if (index < 2) 1 else index, false)
+                            val savedIndex = prefs.getInt(Preferences.prefViewer, CoverStateAdapter.HOME_PAGE)
+                            val index = when {
+                                savedIndex == 1 -> CoverStateAdapter.APP_DRAWER_PAGE
+                                savedIndex >= CoverStateAdapter.APP_DRAWER_PAGE -> savedIndex + 1
+                                else -> CoverStateAdapter.HOME_PAGE
+                            }
+                            viewPager.setCurrentItem(index, false)
                         }
                     }
                 }
@@ -683,6 +689,17 @@ class SamSprungOverlay : AppCompatActivity() {
         }
         setScreenTimeout(findViewById(R.id.bottom_sheet_main))
         showBottomHandle(bottomHandle, menuButton)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    viewPager.currentItem != CoverStateAdapter.HOME_PAGE ->
+                        viewPager.setCurrentItem(CoverStateAdapter.HOME_PAGE, true)
+                    bottomSheetBehaviorMain.state != BottomSheetBehavior.STATE_COLLAPSED ->
+                        closeMainDrawer()
+                    else -> onStopOverlay()
+                }
+            }
+        })
 
         findViewById<AnimatedLinearLayout>(R.id.update_notice).isGone = true
 
@@ -781,6 +798,14 @@ class SamSprungOverlay : AppCompatActivity() {
 
     fun closeMainDrawer() {
         bottomSheetBehaviorMain.state = BottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    fun showHomePage() {
+        viewPager.setCurrentItem(CoverStateAdapter.HOME_PAGE, true)
+    }
+
+    fun showAppDrawerPage() {
+        viewPager.setCurrentItem(CoverStateAdapter.APP_DRAWER_PAGE, true)
     }
 
     fun getCoordinator() : CoordinatorLayout {

@@ -29,6 +29,7 @@ import com.eightbit.samsprung.R
 import com.eightbit.samsprung.settings.Preferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,10 +41,17 @@ class DrawerAppAdapter(
 ) : RecyclerView.Adapter<DrawerAppAdapter.AppViewHolder>() {
     private var filter: PackageFilter? = null
     private var filteredData: MutableList<ResolveInfo>
+    private val activeHolders = mutableSetOf<AppViewHolder>()
+    private var currentQuery = ""
 
     fun setPackages(packages: MutableList<ResolveInfo>) {
         this.packages = packages
-        filteredData = packages
+        if (currentQuery.isBlank()) {
+            filteredData = packages
+            notifyDataSetChanged()
+        } else {
+            getFilter()?.filter(currentQuery)
+        }
     }
 
     override fun getItemCount(): Int {
@@ -68,25 +76,48 @@ class DrawerAppAdapter(
                 itemView.setOnClickListener {
                     listener?.onAppClicked(resolveInfo, bindingAdapterPosition)
                 }
+                itemView.setOnLongClickListener {
+                    listener?.onAppLongClicked(resolveInfo, bindingAdapterPosition)
+                    true
+                }
                 iconView.setOnClickListener {
                     listener?.onAppClicked(resolveInfo, bindingAdapterPosition)
+                }
+                iconView.setOnLongClickListener {
+                    listener?.onAppLongClicked(resolveInfo, bindingAdapterPosition)
+                    true
                 }
             }
         else return SimpleViewHolder(parent, listener, packageManager, prefs).apply {
             itemView.setOnClickListener {
                 listener?.onAppClicked(resolveInfo, bindingAdapterPosition)
             }
+            itemView.setOnLongClickListener {
+                listener?.onAppLongClicked(resolveInfo, bindingAdapterPosition)
+                true
+            }
             iconView.setOnClickListener {
                 listener?.onAppClicked(resolveInfo, bindingAdapterPosition)
+            }
+            iconView.setOnLongClickListener {
+                listener?.onAppLongClicked(resolveInfo, bindingAdapterPosition)
+                true
             }
         }
     }
 
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
-        holder.bind(getItem(holder.bindingAdapterPosition))
+        activeHolders.add(holder)
+        holder.bind(getItem(position))
+    }
+
+    fun cancelLoads() {
+        activeHolders.forEach { it.recycle() }
+        activeHolders.clear()
     }
 
     fun setQuery(query: String) {
+        currentQuery = query
         getFilter()?.filter(query)
     }
 
@@ -106,11 +137,14 @@ class DrawerAppAdapter(
                 return filterResults
             }
             val tempList: MutableList<ResolveInfo> = mutableListOf()
-            CoroutineScope(Dispatchers.IO).launch(Dispatchers.IO) {
-                for (app in packages) {
-                    if (app.loadLabel(packageManager).contains(queryText, ignoreCase = true))
-                        tempList.add(app)
+            for (app in packages) {
+                val label = try {
+                    app.loadLabel(packageManager)
+                } catch (_: Exception) {
+                    app.activityInfo.name
                 }
+                if (label.contains(queryText, ignoreCase = true))
+                    tempList.add(app)
             }
             filterResults.count = tempList.size
             filterResults.values = tempList
@@ -119,6 +153,7 @@ class DrawerAppAdapter(
 
         @SuppressLint("NotifyDataSetChanged")
         override fun publishResults(charSequence: CharSequence, filterResults: FilterResults) {
+            if (charSequence.toString() != currentQuery) return
             if (filteredData === filterResults.values) return
             val results: MutableList<ResolveInfo> = mutableListOf()
             filterResults.values?.let {
@@ -137,30 +172,40 @@ class DrawerAppAdapter(
         lateinit var resolveInfo: ResolveInfo
         val iconView: AppCompatImageView = itemView.findViewById(R.id.widgetItemImage)
         private var textView: TextView? = null
+        private var bindJob: Job? = null
+
         fun bind(resolveInfo: ResolveInfo) {
+            bindJob?.cancel()
             this.resolveInfo = resolveInfo
-            CoroutineScope(Dispatchers.IO).launch {
-                val icon = resolveInfo.loadIcon(packageManager)
-                withContext(Dispatchers.Main) {
-                    icon?.let { iconView.setImageDrawable(it) }
+            iconView.setImageDrawable(null)
+            textView = itemView.findViewById(R.id.widgetItemText)
+            textView?.text = ""
+            bindJob = CoroutineScope(Dispatchers.IO).launch {
+                val icon = try {
+                    resolveInfo.loadIcon(packageManager)
+                } catch (_: Exception) {
+                    null
                 }
-                if (!prefs.getBoolean(Preferences.prefLayout, true)) {
-                    textView = itemView.findViewById(R.id.widgetItemText)
-                    val label: CharSequence? = try {
-                        resolveInfo.loadLabel(packageManager)
-                    } catch (_: Exception) {
-                        try {
-                            resolveInfo.nonLocalizedLabel
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                    val appName = if (label.isNullOrEmpty()) "?" else label
-                    withContext(Dispatchers.Main) {
-                        textView?.text = appName
+                val label = try {
+                    resolveInfo.loadLabel(packageManager)
+                } catch (_: Exception) {
+                    resolveInfo.nonLocalizedLabel ?: resolveInfo.activityInfo.name
+                }
+                withContext(Dispatchers.Main) {
+                    if (this@AppViewHolder.resolveInfo == resolveInfo &&
+                        bindingAdapterPosition != RecyclerView.NO_POSITION
+                    ) {
+                        iconView.setImageDrawable(icon)
+                        iconView.contentDescription = label
+                        textView?.text = label
                     }
                 }
             }
+        }
+
+        fun recycle() {
+            bindJob?.cancel()
+            bindJob = null
         }
     }
 
@@ -186,7 +231,14 @@ class DrawerAppAdapter(
         ), listener, packageManager, prefs
     )
 
+    override fun onViewRecycled(holder: AppViewHolder) {
+        holder.recycle()
+        activeHolders.remove(holder)
+        super.onViewRecycled(holder)
+    }
+
     interface OnAppClickListener {
         fun onAppClicked(resolveInfo: ResolveInfo, position: Int)
+        fun onAppLongClicked(resolveInfo: ResolveInfo, position: Int) {}
     }
 }
