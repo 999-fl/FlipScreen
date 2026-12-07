@@ -1,0 +1,68 @@
+name: Rebuild FlipScreen from upstream
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/rebuild-from-upstream.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out FlipScreen
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Import SamSprung source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch launcher https://github.com/SamSprung/SamSprung-TooUI.git /tmp/samsprung
+          rsync -a --delete --exclude='.git' --exclude='.github/workflows/rebuild-from-upstream.yml' --exclude='.kotlin/' /tmp/samsprung/ ./
+          mkdir -p .github/workflows
+          cat > README.md <<'EOF'
+          # FlipScreen
+
+          Independent SamSprung-derived cover-screen launcher for Samsung Galaxy Z Flip4.
+
+          ## Goal
+          Make the closed cover screen behave like a compact Android phone: clean home screen, fast swipe-up app drawer, favourites, and normal app launching/use. Root-free and ad-free.
+
+          ## Target device
+          - Samsung Galaxy Z Flip4 (SM-F721B)
+          - Android 16 / One UI 8
+
+          ## Attribution
+          Based on SamSprung TooUI: https://github.com/SamSprung/SamSprung-TooUI (launcher branch). See LICENSE for upstream terms.
+
+          This repository is a reconstruction from upstream. It is not the missing local commit from the original workstation.
+          EOF
+          if [ -f settings.gradle ]; then sed -i "s/rootProject.name.*/rootProject.name = 'FlipScreen'/" settings.gradle; fi
+          if [ -f app/src/main/res/values/donottranslate.xml ]; then sed -i 's/SamSprung Pocket/FlipScreen/g' app/src/main/res/values/donottranslate.xml; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Reconstruct FlipScreen from SamSprung upstream"
+            git push
+          fi
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlipScreen-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
