@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_light">#FF02D896</color>
+    <color name="secondary_light">#FF10C3CB</color>
+    <color name="primary_dark">#FF10C3CB</color>
+    <color name="secondary_dark">#FF1DAEFC</color>
+
+    <color name="appwidget_error_color">#FCCC</color>
+
+    <color name="bottomSheetTint">#BABBBBBB</color>
+    <color name="backgroundTint">#44FFFFFF</color>
+    <color name="backgroundFlat">#BBFFFFFF</color>
+
+    <color name="snackbar_dark">#222</color>
+    <!-- Equivalent to 0xff000000 -->
+    <color name="background_dark">#ff000000</color>
+    <!-- Equivalent to 0xffffffff -->
+    <color name="background_light">#ffffffff</color>
+    <color name="bright_foreground_dark">@color/background_light</color>
+    <color name="bright_foreground_light">@color/background_dark</color>
+    <color name="bright_foreground_dark_disabled">#80ffffff</color>
+    <color name="bright_foreground_light_disabled">#80000000</color>
+    <color name="bright_foreground_dark_inverse">@color/bright_foreground_light</color>
+    <color name="bright_foreground_light_inverse">@color/bright_foreground_dark</color>
+</resources>
