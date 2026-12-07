@@ -89,7 +89,11 @@ android {
         }
         buildTypes.release.signingConfig signingConfigs.document
         buildTypes.debug.signingConfig signingConfigs.document
-    } catch (FileNotFoundException ignored) { }
+    } catch (FileNotFoundException ignored) {
+        // CI and developer builds without the private release keystore must still
+        // produce an installable APK. Use Android's automatically generated debug key.
+        buildTypes.debug.signingConfig signingConfigs.debug
+    }
 
     buildFeatures {
         buildConfig true
