@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch launcher https://github.com/SamSprung/SamSprung-TooUI.git /tmp/samsprung
-          rsync -a --delete --exclude='.git' --exclude='.github/workflows/rebuild-from-upstream.yml' --exclude='.kotlin/' /tmp/samsprung/ ./
+          rsync -a --delete --exclude='.git' --exclude='.github/' --exclude='.kotlin/' /tmp/samsprung/ ./
           mkdir -p .github/workflows
           cat > README.md <<'EOF'
           # FlipScreen
