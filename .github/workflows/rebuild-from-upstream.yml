@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   import-and-build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out FlipScreen
         uses: actions/checkout@v4
@@ -67,6 +67,8 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
           script: |
             set -euo pipefail
             APK="$(find app/build/outputs/apk/github/debug -name '*.apk' -print -quit)"
