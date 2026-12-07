@@ -73,9 +73,6 @@ android {
         debug {
             initWith buildTypes.release
             debuggable true
-            // initWith(release) inherits its signing configuration. Explicitly use
-            // the standard debug key when no private release keystore is available.
-            signingConfig signingConfigs.debug
         }
     }
 
@@ -91,6 +88,7 @@ android {
             }
         }
         buildTypes.release.signingConfig signingConfigs.document
+        buildTypes.debug.signingConfig signingConfigs.document
     } catch (FileNotFoundException ignored) { }
 
     buildFeatures {
