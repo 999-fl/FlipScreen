@@ -76,6 +76,57 @@
     <string name="favorites_empty">No favourites yet. Open all apps and long-press an app to add it here.</string>
     <string name="favorite_added">%1$s added to favourites</string>
     <string name="favorite_removed">%1$s removed from favourites</string>
+    <string name="settings_tab_home">Home</string>
+    <string name="settings_tab_appearance">Appearance</string>
+    <string name="settings_tab_apps">Apps</string>
+    <string name="settings_tab_gestures">Gestures</string>
+    <string name="settings_tab_system">System</string>
+    <string name="home_options">Home screen</string>
+    <string name="clock_visibility">Show clock</string>
+    <string name="date_visibility">Show date</string>
+    <string name="clock_style">Clock style</string>
+    <string name="date_style">Date style</string>
+    <string-array name="clock_style_options">
+        <item>System default</item>
+        <item>12-hour</item>
+        <item>24-hour</item>
+    </string-array>
+    <string-array name="date_style_options">
+        <item>Weekday and date</item>
+        <item>Short date</item>
+        <item>Full date</item>
+    </string-array>
+    <string name="home_layout">Use a favourites grid</string>
+    <string name="home_columns">Home columns · %1$s</string>
+    <string name="icon_size">Icon size · %1$s dp</string>
+    <string name="show_labels">Show app labels</string>
+    <string name="home_wallpaper_hint">Choose a wallpaper; long-press to clear it.</string>
+    <string name="appearance_options">Appearance</string>
+    <string name="grid_spacing">Grid spacing · %1$s dp</string>
+    <string name="label_size">App label size · %1$s sp</string>
+    <string name="apps_options">App drawer</string>
+    <string name="drawer_layout">Use a grid in the app drawer</string>
+    <string name="recent_sort">Sort by recently used</string>
+    <string name="recent_sort_details">Requires Usage Access below.</string>
+    <string name="apps_visibility">App visibility and favourites</string>
+    <string name="manage_favourite">Favourite</string>
+    <string name="app_visibility">Show in app drawer</string>
+    <string name="manage_favourite_for">Toggle favourite for %1$s</string>
+    <string name="app_visibility_for">Show %1$s in app drawer</string>
+    <string name="favourite_short">Fav</string>
+    <string name="show_short">Show</string>
+    <string name="gestures_options">Gestures and navigation</string>
+    <string name="gestures_navigation_hint">Swipe up opens all apps. Back or swipe down returns to Home.</string>
+    <string name="system_options">System and compatibility</string>
+    <string name="wiki_link">Open help and documentation</string>
+    <string name="quick_toggle_options">Cover quick actions</string>
+    <string name="show_wifi_toggle">Show Wi-Fi quick action</string>
+    <string name="show_bluetooth_toggle">Show Bluetooth quick action</string>
+    <string name="show_nfc_toggle">Show NFC quick action</string>
+    <string name="show_sound_toggle">Show sound quick action</string>
+    <string name="show_dnd_toggle">Show Do Not Disturb quick action</string>
+    <string name="show_torch_toggle">Show torch quick action</string>
+    <string name="show_widgets_toggle">Show widgets quick action</string>
 
     <string name="sub_button">%1$s Monthly Donation</string>
     <string name="iap_button">%1$s One-Time Donation</string>

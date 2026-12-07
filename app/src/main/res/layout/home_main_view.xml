@@ -142,17 +142,34 @@
                         android:orientation="horizontal">
                     </LinearLayout>
 
-                    <TextClock
-                        android:id="@+id/clock_status"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:gravity="end|center_vertical"
-                        android:textColor="@android:color/white"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:format12Hour="EEE, h:mm a"
-                        android:format24Hour="EEE, HH:mm" />
+                        android:orientation="vertical">
+
+                        <TextClock
+                            android:id="@+id/clock_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="end|center_vertical"
+                            android:textColor="@android:color/white"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:format12Hour="h:mm a"
+                            android:format24Hour="HH:mm" />
+
+                        <TextClock
+                            android:id="@+id/date_status"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="end|center_vertical"
+                            android:textColor="@android:color/white"
+                            android:textSize="10sp"
+                            android:format12Hour="EEE, MMM d"
+                            android:format24Hour="EEE, MMM d" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <RelativeLayout

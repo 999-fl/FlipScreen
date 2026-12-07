@@ -18,12 +18,14 @@ import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Filter
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.eightbit.samsprung.R
 import com.eightbit.samsprung.settings.Preferences
@@ -37,7 +39,8 @@ class DrawerAppAdapter(
     private var packages: MutableList<ResolveInfo>,
     private val listener: OnAppClickListener,
     private val packageManager: PackageManager,
-    private val prefs: SharedPreferences
+    private val prefs: SharedPreferences,
+    private val isHome: Boolean = false
 ) : RecyclerView.Adapter<DrawerAppAdapter.AppViewHolder>() {
     private var filter: PackageFilter? = null
     private var filteredData: MutableList<ResolveInfo>
@@ -62,6 +65,14 @@ class DrawerAppAdapter(
         return filteredData[i].labelRes.toLong()
     }
 
+    private fun isGridLayout(): Boolean = if (isHome) {
+        prefs.getBoolean(Preferences.prefHomeGrid, true)
+    } else {
+        prefs.getBoolean(Preferences.prefLayout, true)
+    }
+
+    override fun getItemViewType(position: Int): Int = if (isGridLayout()) 1 else 0
+
     private fun getItem(i: Int): ResolveInfo {
         return filteredData[i]
     }
@@ -71,7 +82,7 @@ class DrawerAppAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
-        return if (prefs.getBoolean(Preferences.prefLayout, true))
+        return if (viewType == 1)
             SimpleGridHolder(parent, listener, packageManager, prefs).apply {
                 itemView.setOnClickListener {
                     listener?.onAppClicked(resolveInfo, bindingAdapterPosition)
@@ -88,7 +99,7 @@ class DrawerAppAdapter(
                     true
                 }
             }
-        else return SimpleViewHolder(parent, listener, packageManager, prefs).apply {
+        else SimpleViewHolder(parent, listener, packageManager, prefs).apply {
             itemView.setOnClickListener {
                 listener?.onAppClicked(resolveInfo, bindingAdapterPosition)
             }
@@ -167,7 +178,8 @@ class DrawerAppAdapter(
     abstract class AppViewHolder(
         itemView: View, val listener: OnAppClickListener?,
         private val packageManager: PackageManager,
-        private val prefs: SharedPreferences
+        private val prefs: SharedPreferences,
+        private val isGridItem: Boolean
     ) : RecyclerView.ViewHolder(itemView) {
         lateinit var resolveInfo: ResolveInfo
         val iconView: AppCompatImageView = itemView.findViewById(R.id.widgetItemImage)
@@ -180,6 +192,35 @@ class DrawerAppAdapter(
             iconView.setImageDrawable(null)
             textView = itemView.findViewById(R.id.widgetItemText)
             textView?.text = ""
+            textView?.isVisible = !isGridItem ||
+                prefs.getBoolean(Preferences.prefShowLabels, true)
+            textView?.textSize = prefs.getInt(Preferences.prefLabelSize, 12).coerceIn(10, 18)
+                .toFloat()
+            val iconSize = TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP,
+                prefs.getInt(Preferences.prefIconSize, 40).coerceIn(24, 48).toFloat(),
+                itemView.resources.displayMetrics
+            ).toInt()
+            iconView.layoutParams = iconView.layoutParams.apply {
+                width = iconSize
+                height = iconSize
+            }
+            (iconView.parent as? ViewGroup)?.let { iconContainer ->
+                iconContainer.layoutParams = iconContainer.layoutParams.apply {
+                    width = iconSize
+                    height = iconSize
+                }
+            }
+            if (isGridItem) {
+                val spacing = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    prefs.getInt(Preferences.prefGridSpacing, 4).coerceIn(0, 12).toFloat(),
+                    itemView.resources.displayMetrics
+                ).toInt()
+                (itemView.layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(
+                    spacing / 2, spacing / 2, spacing / 2, spacing / 2
+                )
+            }
             bindJob = CoroutineScope(Dispatchers.IO).launch {
                 val icon = try {
                     resolveInfo.loadIcon(packageManager)
@@ -217,7 +258,7 @@ class DrawerAppAdapter(
     ) : AppViewHolder(
         LayoutInflater.from(parent.context).inflate(
             R.layout.drawer_apps_card, parent, false
-        ), listener, packageManager, prefs
+        ), listener, packageManager, prefs, false
     )
 
     internal class SimpleGridHolder(
@@ -228,7 +269,7 @@ class DrawerAppAdapter(
     ) : AppViewHolder(
         LayoutInflater.from(parent.context).inflate(
             R.layout.drawer_apps_icon, parent, false
-        ), listener, packageManager, prefs
+        ), listener, packageManager, prefs, true
     )
 
     override fun onViewRecycled(holder: AppViewHolder) {

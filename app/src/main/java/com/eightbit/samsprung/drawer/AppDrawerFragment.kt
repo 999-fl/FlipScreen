@@ -250,6 +250,7 @@ class AppDrawerFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
             launcherView.addItemDecoration(DividerItemDecoration(activity,
                 DividerItemDecoration.VERTICAL))
         }
+        refreshPackages()
     }
 
     override fun onDestroyView() {

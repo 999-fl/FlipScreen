@@ -14,7 +14,6 @@
 
 package com.eightbit.samsprung.settings
 
-import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
@@ -29,6 +28,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.eightbit.samsprung.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.fastscroll.PopupTextProvider
@@ -36,13 +36,11 @@ import me.zhanghai.android.fastscroll.PopupTextProvider
 class FilteredAppsAdapter(
     private val pacMan: PackageManager,
     private var packages: MutableList<ResolveInfo>,
-    private var hide: HashSet<String>,
     private val prefs: SharedPreferences
 ) : RecyclerView.Adapter<FilteredAppsAdapter.HideViewHolder>(), PopupTextProvider {
 
-    fun setPackages(packages: MutableList<ResolveInfo>, hide: HashSet<String>) {
+    fun setPackages(packages: MutableList<ResolveInfo>) {
         this.packages = packages
-        this.hide = hide
     }
 
     override fun getItemCount(): Int {
@@ -62,7 +60,7 @@ class FilteredAppsAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HideViewHolder {
-        return SimpleViewHolder(parent, pacMan, prefs, hide)
+        return SimpleViewHolder(parent, pacMan, prefs)
     }
 
     override fun getPopupText(view: View, position: Int) : CharSequence {
@@ -84,69 +82,105 @@ class FilteredAppsAdapter(
         holder.bind(getItem(position))
     }
 
+    override fun onViewRecycled(holder: HideViewHolder) {
+        holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
     abstract class HideViewHolder(
         itemView: View,
         private val packageManager: PackageManager,
-        private val prefs: SharedPreferences,
-        private val hide: HashSet<String>
+        private val prefs: SharedPreferences
     ) : RecyclerView.ViewHolder(itemView) {
         private lateinit var application: ResolveInfo
+        private var bindJob: Job? = null
 
         fun bind(appInfo: ResolveInfo) {
+            bindJob?.cancel()
             this.application = appInfo
             val detailView = itemView.findViewById<LinearLayout>(R.id.hiddenItemContainer)
 
-            CoroutineScope(Dispatchers.IO).launch {
+            bindJob = CoroutineScope(Dispatchers.IO).launch {
                 val label: CharSequence? = try {
-                    application.loadLabel(packageManager)
+                    appInfo.loadLabel(packageManager)
                 } catch (_: Exception) {
                     try {
-                        application.nonLocalizedLabel
+                        appInfo.nonLocalizedLabel
                     } catch (_: Exception) {
                         null
                     }
                 }
                 val appName = if (label.isNullOrEmpty()) "?" else label
-                val icon = application.loadIcon(packageManager)
+                val icon = try {
+                    appInfo.loadIcon(packageManager)
+                } catch (_: Exception) {
+                    null
+                }
 
                 withContext(Dispatchers.Main) {
-                    detailView.findViewById<AppCompatImageView>(
-                        R.id.hiddenItemImage).setImageDrawable(icon)
-                    detailView.findViewById<TextView>(R.id.hiddenItemText).text = appName
+                    if (application === appInfo &&
+                        bindingAdapterPosition != RecyclerView.NO_POSITION
+                    ) {
+                        detailView.findViewById<AppCompatImageView>(
+                            R.id.hiddenItemImage).setImageDrawable(icon)
+                        detailView.findViewById<TextView>(R.id.hiddenItemText).text = appName
+                        detailView.findViewById<Switch>(R.id.hiddenItemSwitch)
+                            .contentDescription = itemView.context.getString(
+                                R.string.app_visibility_for, appName
+                            )
+                        detailView.findViewById<Switch>(R.id.favoriteItemSwitch)
+                            .contentDescription = itemView.context.getString(
+                                R.string.manage_favourite_for, appName
+                            )
+                    }
                 }
             }
 
-            @SuppressLint("UseSwitchCompatOrMaterialCode")
             val hideSwitch = detailView.findViewById<Switch>(R.id.hiddenItemSwitch)
-            hideSwitch.isChecked = !hide.contains(application.activityInfo.packageName)
-
-            hideSwitch.setOnClickListener {
-                val packageName = application.activityInfo.packageName
-                if (hide.contains(packageName)) {
-                    hide.remove(packageName)
-                    with(prefs.edit()) {
-                        putStringSet(Preferences.prefHidden, hide)
-                        apply()
-                    }
-                } else {
-                    hide.add(packageName)
-                    with(prefs.edit()) {
-                        putStringSet(Preferences.prefHidden, hide)
-                        apply()
-                    }
-                }
+            val packageName = application.activityInfo.packageName
+            val hiddenPackages = prefs.getStringSet(Preferences.prefHidden, emptySet())
+                .orEmpty()
+            hideSwitch.setOnCheckedChangeListener(null)
+            hideSwitch.isChecked = packageName !in hiddenPackages
+            hideSwitch.contentDescription = itemView.context.getString(
+                R.string.app_visibility_for, packageName
+            )
+            hideSwitch.setOnCheckedChangeListener { _, isVisible ->
+                val updatedHidden = prefs.getStringSet(Preferences.prefHidden, emptySet())
+                    .orEmpty().toMutableSet()
+                if (isVisible) updatedHidden.remove(packageName) else updatedHidden.add(packageName)
+                prefs.edit().putStringSet(Preferences.prefHidden, updatedHidden).apply()
             }
+
+            val favoriteSwitch = detailView.findViewById<Switch>(R.id.favoriteItemSwitch)
+            val favorites = prefs.getStringSet(Preferences.prefFavorites, emptySet()).orEmpty()
+            favoriteSwitch.setOnCheckedChangeListener(null)
+            favoriteSwitch.isChecked = packageName in favorites
+            favoriteSwitch.contentDescription = itemView.context.getString(
+                R.string.manage_favourite_for, packageName
+            )
+            favoriteSwitch.setOnCheckedChangeListener { _, isFavorite ->
+                val updatedFavorites = prefs.getStringSet(Preferences.prefFavorites, emptySet())
+                    .orEmpty().toMutableSet()
+                if (isFavorite) updatedFavorites.add(packageName)
+                else updatedFavorites.remove(packageName)
+                prefs.edit().putStringSet(Preferences.prefFavorites, updatedFavorites).apply()
+            }
+        }
+
+        fun recycle() {
+            bindJob?.cancel()
+            bindJob = null
         }
     }
 
     internal class SimpleViewHolder(
         parent: ViewGroup,
         packageManager: PackageManager,
-        prefs: SharedPreferences,
-        hide: HashSet<String>
+        prefs: SharedPreferences
     ) : HideViewHolder(
         LayoutInflater.from(parent.context).inflate(
             R.layout.filtered_apps_item, parent, false
-        ), packageManager, prefs, hide
+        ), packageManager, prefs
     )
 }

@@ -64,7 +64,7 @@ class FavoritesFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
         appsView = view.findViewById(R.id.favorite_apps)
         emptyView = view.findViewById(R.id.favorite_empty)
         appsView.adapter = DrawerAppAdapter(
-            mutableListOf(), this, requireActivity().packageManager, prefs
+            mutableListOf(), this, requireActivity().packageManager, prefs, isHome = true
         )
         val openDrawerOnSwipe = object : OnSwipeTouchListener(requireContext()) {
             override fun onSwipeTop(): Boolean {
@@ -159,8 +159,8 @@ class FavoritesFragment : Fragment(), DrawerAppAdapter.OnAppClickListener {
 
     override fun onResume() {
         super.onResume()
-        appsView.layoutManager = if (prefs.getBoolean(Preferences.prefLayout, true)) {
-            GridLayoutManager(requireContext(), 3)
+        appsView.layoutManager = if (prefs.getBoolean(Preferences.prefHomeGrid, true)) {
+            GridLayoutManager(requireContext(), prefs.getInt(Preferences.prefHomeColumns, 3))
         } else {
             LinearLayoutManager(requireContext())
         }

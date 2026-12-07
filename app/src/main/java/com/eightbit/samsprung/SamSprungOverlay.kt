@@ -326,12 +326,15 @@ class SamSprungOverlay : AppCompatActivity() {
         }
 
         val clock = findViewById<TextClock>(R.id.clock_status)
+        val date = findViewById<TextClock>(R.id.date_status)
         toolbar = findViewById(R.id.toolbar)
         toolbar.inflateMenu(R.menu.cover_quick_toggles)
 
         var color = configureMenuIcons(toolbar)
         batteryLevel.setTextColor(color)
         clock.setTextColor(color)
+        date.setTextColor(color)
+        applyClockPreferences()
 
         val bottomSheet = findViewById<View>(R.id.bottom_sheet)
 
@@ -521,6 +524,7 @@ class SamSprungOverlay : AppCompatActivity() {
                             color = configureMenuIcons(toolbar)
                             batteryLevel.setTextColor(color)
                             clock.setTextColor(color)
+                            date.setTextColor(color)
                             setKeyguardStatus(keyguardManager, buttonAuth)
                         }
                     }
@@ -1257,11 +1261,40 @@ class SamSprungOverlay : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyClockPreferences()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    private fun applyClockPreferences() {
+        val clock = findViewById<TextClock>(R.id.clock_status) ?: return
+        val date = findViewById<TextClock>(R.id.date_status) ?: return
+        when (prefs.getInt(Preferences.prefClockStyle, 0)) {
+            1 -> {
+                clock.format12Hour = "h:mm a"
+                clock.format24Hour = "h:mm a"
+            }
+            2 -> {
+                clock.format12Hour = "HH:mm"
+                clock.format24Hour = "HH:mm"
+            }
+            else -> {
+                clock.format12Hour = "h:mm a"
+                clock.format24Hour = "HH:mm"
+            }
+        }
+        val datePattern = when (prefs.getInt(Preferences.prefDateStyle, 0)) {
+            1 -> "MMM d"
+            2 -> "EEEE, MMMM d"
+            else -> "EEE, MMM d"
+        }
+        date.format12Hour = datePattern
+        date.format24Hour = datePattern
+        clock.isVisible = prefs.getBoolean(Preferences.prefClockVisible, true)
+        date.isVisible = prefs.getBoolean(Preferences.prefDateVisible, true)
     }
 
     override fun onStop() {

@@ -42,27 +42,20 @@ import android.util.TypedValue
 import android.view.*
 import android.view.animation.AlphaAnimation
 import android.view.animation.Animation
-import android.view.animation.TranslateAnimation
 import android.webkit.MimeTypeMap
-import android.webkit.WebSettings
-import android.webkit.WebView
 import android.widget.*
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.appcompat.widget.AppCompatImageView
-import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.blue
 import androidx.core.graphics.green
 import androidx.core.graphics.red
-import androidx.core.view.GravityCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -73,9 +66,9 @@ import com.eightbit.os.Version
 import com.eightbit.pm.PackageRetriever
 import com.eightbit.samsprung.*
 import com.eightbit.samsprung.update.UpdateManager
-import com.eightbit.view.AnimatedLinearLayout
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import eightbitlab.com.blurview.BlurView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,8 +80,6 @@ import java.io.*
 private val Number.toPx get() = TypedValue.applyDimension(
     TypedValue.COMPLEX_UNIT_DIP, this.toFloat(), Resources.getSystem().displayMetrics
 ).toInt()
-
-private val CharSequence.toPref get() = this.toString().lowercase().replace(" ", "_")
 
 @SuppressLint("UseSwitchCompatOrMaterialCode")
 class CoverPreferences : AppCompatActivity() {
@@ -106,7 +97,8 @@ class CoverPreferences : AppCompatActivity() {
     private var notifications: Switch? = null
     private var statistics: Switch? = null
     private var keyboard: Switch? = null
-    private lateinit var wikiDrawer: DrawerLayout
+    private lateinit var settingsTabs: TabLayout
+    private lateinit var settingsPages: List<View>
 
     private lateinit var hiddenList: RecyclerView
 
@@ -121,7 +113,6 @@ class CoverPreferences : AppCompatActivity() {
         ))
         supportActionBar?.setDisplayShowHomeEnabled(true)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.setHomeAsUpIndicator(R.drawable.ic_menu_24)
 
         setTheme(R.style.Theme_SecondScreen)
         setContentView(R.layout.preferences_layout)
@@ -141,12 +132,57 @@ class CoverPreferences : AppCompatActivity() {
             .setFrameClearDrawable(coordinator.background)
             .setBlurRadius(10f).setBlurAutoUpdate(true)
 
-        wikiDrawer = findViewById(R.id.drawer_layout)
         findViewById<TextView>(R.id.build_info).text =
             getString(R.string.build_hash, BuildConfig.COMMIT)
-        findViewById<LinearLayout>(R.id.build_layout).setOnClickListener {
-            wikiDrawer.openDrawer(GravityCompat.START)
+        findViewById<LinearLayout>(R.id.build_layout).setOnClickListener { openWiki() }
+        findViewById<View>(R.id.wiki_link).setOnClickListener { openWiki() }
+
+        settingsTabs = findViewById(R.id.settings_tabs)
+        settingsPages = listOf(
+            findViewById(R.id.home_page),
+            findViewById(R.id.appearance_page),
+            findViewById(R.id.apps_page),
+            findViewById(R.id.gestures_page),
+            findViewById(R.id.system_page)
+        )
+        val tabLabels = listOf(
+            R.string.settings_tab_home,
+            R.string.settings_tab_appearance,
+            R.string.settings_tab_apps,
+            R.string.settings_tab_gestures,
+            R.string.settings_tab_system
+        ).map { getString(it) }
+        tabLabels.forEachIndexed { index, label ->
+            val labelView = TextView(this).apply {
+                text = label
+                textSize = 9f
+                isSingleLine = true
+                gravity = Gravity.CENTER
+                contentDescription = label
+                setPadding(0, 0, 0, 0)
+            }
+            settingsTabs.addTab(
+                settingsTabs.newTab().setCustomView(labelView).setContentDescription(label),
+                false
+            )
         }
+        settingsTabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                showSettingsPage(tab.position)
+                prefs.edit().putInt(Preferences.prefSettingsTab, tab.position).apply()
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        settingsTabs.getTabAt(
+            prefs.getInt(Preferences.prefSettingsTab, 0).coerceIn(settingsPages.indices)
+        )?.select()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                finish()
+            }
+        })
 
         val googlePlay = findViewById<LinearLayout>(R.id.button_donate)
         googlePlay.setOnClickListener { donationManager.onSendDonationClicked() }
@@ -251,43 +287,20 @@ class CoverPreferences : AppCompatActivity() {
             }
         }
 
-        val nestedOptions = findViewById<ScrollView>(R.id.nested_options)
-        val general = findViewById<LinearLayout>(R.id.general)
-        val drawer = findViewById<LinearLayout>(R.id.drawer)
-        val notices = findViewById<LinearLayout>(R.id.notices)
-
-        findViewById<LinearLayout>(R.id.menu_general).setOnClickListener {
-            if (general.isGone && (drawer.isVisible || notices.isVisible)) {
-                drawer.isGone = true
-                notices.isGone = true
-                general.postDelayed({
-                    general.isVisible = true
-                    nestedOptions.scrollToDescendant(general)
-                }, 100)
-            } else {
-                general.isGone = general.isVisible
-                nestedOptions.scrollToDescendant(general)
-            }
-        }
-        general.isGone = true
-
         val color = prefs.getInt(Preferences.prefColors, Color.rgb(255, 255, 255))
 
-        val textRed = findViewById<TextView>(R.id.color_red_text)
         val colorRedBar = findViewById<SeekBar>(R.id.color_red_bar)
         colorRedBar.progress = color.red
 
         colorRedBar.progressTintList = ColorStateList
             .valueOf(Color.rgb(colorRedBar.progress, 0,0))
 
-        val textGreen = findViewById<TextView>(R.id.color_green_text)
         val colorGreenBar = findViewById<SeekBar>(R.id.color_green_bar)
         colorGreenBar.progress = color.green
 
         colorGreenBar.progressTintList = ColorStateList
             .valueOf(Color.rgb(0, colorGreenBar.progress, 0))
 
-        val textBlue = findViewById<TextView>(R.id.color_blue_text)
         val colorBlueBar = findViewById<SeekBar>(R.id.color_blue_bar)
         colorBlueBar.progress = color.blue
 
@@ -296,94 +309,14 @@ class CoverPreferences : AppCompatActivity() {
 
         val alphaFloat = prefs.getFloat(Preferences.prefAlphas, 1f)
         val alphaPreview = findViewById<View>(R.id.alpha_preview)
-        val alphaView = findViewById<LinearLayout>(R.id.color_alpha_view)
         val colorAlphaBar = findViewById<SeekBar>(R.id.color_alpha_bar)
         alphaPreview.setBackgroundColor(color)
         alphaPreview.alpha = alphaFloat
         colorAlphaBar.progress = (alphaFloat * 100).toInt()
 
-        val colorPanel = findViewById<AnimatedLinearLayout>(R.id.color_panel)
         val colorComposite = findViewById<View>(R.id.color_composite)
         colorComposite.setBackgroundColor(color)
-
-        colorComposite.setOnClickListener {
-            if (colorPanel.isVisible) {
-                val animate = TranslateAnimation(
-                    0f, 0f, 0f, -colorPanel.height.toFloat()
-                ).apply {
-                    duration = 750
-                    fillAfter = false
-                }
-                colorPanel.setAnimationListener(object : AnimatedLinearLayout.AnimationListener {
-                    override fun onAnimationStart(layout: AnimatedLinearLayout) {
-                        colorPanel.postDelayed({
-                            textRed.visibility = View.INVISIBLE
-                        }, 125)
-                        colorPanel.postDelayed({
-                            colorRedBar.visibility = View.INVISIBLE
-                        }, 150)
-                        colorPanel.postDelayed({
-                            textGreen.visibility = View.INVISIBLE
-                        }, 250)
-                        colorPanel.postDelayed({
-                            colorGreenBar.visibility = View.INVISIBLE
-                        }, 275)
-                        colorPanel.postDelayed({
-                            textBlue.visibility = View.INVISIBLE
-                        }, 400)
-                        colorPanel.postDelayed({
-                            colorBlueBar.visibility = View.INVISIBLE
-                        }, 425)
-                        colorPanel.postDelayed({
-                            alphaView.visibility = View.INVISIBLE
-                        }, 525)
-                        colorPanel.postDelayed({
-                            colorAlphaBar.visibility = View.INVISIBLE
-                        }, 550)
-                    }
-                    override fun onAnimationEnd(layout: AnimatedLinearLayout) {
-                        colorPanel.clearAnimation()
-                        layout.setAnimationListener(null)
-                        textRed.visibility = View.GONE
-                        colorRedBar.visibility = View.GONE
-                        textGreen.visibility = View.GONE
-                        colorGreenBar.visibility = View.GONE
-                        textBlue.visibility = View.GONE
-                        colorBlueBar.visibility = View.GONE
-                        alphaView.visibility = View.GONE
-                        colorAlphaBar.visibility = View.GONE
-                        colorPanel.visibility = View.GONE
-                    }
-                })
-                colorPanel.startAnimation(animate)
-            } else {
-                colorPanel.visibility = View.VISIBLE
-                colorPanel.postDelayed({
-                    colorAlphaBar.visibility = View.VISIBLE
-                }, 50)
-                colorPanel.postDelayed({
-                    alphaView.visibility = View.VISIBLE
-                }, 75)
-                colorPanel.postDelayed({
-                    colorBlueBar.visibility = View.VISIBLE
-                }, 125)
-                colorPanel.postDelayed({
-                    textBlue.visibility = View.VISIBLE
-                }, 150)
-                colorPanel.postDelayed({
-                    colorGreenBar.visibility = View.VISIBLE
-                }, 200)
-                colorPanel.postDelayed({
-                    textGreen.visibility = View.VISIBLE
-                }, 225)
-                colorPanel.postDelayed({
-                    colorRedBar.visibility = View.VISIBLE
-                }, 275)
-                colorPanel.postDelayed({
-                    textRed.visibility = View.VISIBLE
-                }, 300)
-            }
-        }
+        colorComposite.contentDescription = getString(R.string.color_theme)
 
         colorRedBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
@@ -470,16 +403,6 @@ class CoverPreferences : AppCompatActivity() {
             override fun onStopTrackingTouch(seek: SeekBar) { }
         })
 
-        textRed.visibility = View.GONE
-        colorRedBar.visibility = View.GONE
-        textGreen.visibility = View.GONE
-        colorGreenBar.visibility = View.GONE
-        textBlue.visibility = View.GONE
-        colorBlueBar.visibility = View.GONE
-        alphaView.visibility = View.GONE
-        colorAlphaBar.visibility = View.GONE
-        colorPanel.visibility = View.GONE
-
         val placementBar = findViewById<SeekBar>(R.id.placement_bar)
         placementBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
@@ -520,133 +443,9 @@ class CoverPreferences : AppCompatActivity() {
             }
         }
 
-        val toolbar = findViewById<Toolbar>(R.id.toolbar)
-        toolbar.inflateMenu(R.menu.cover_quick_toggles)
+        configureQuickToggleSwitches()
 
-        toolbar.setOnMenuItemClickListener { item: MenuItem ->
-            val pref = item.title?.toPref
-            with(prefs.edit()) {
-                putBoolean(pref, !prefs.getBoolean(pref, true))
-                apply()
-            }
-            when (item.itemId) {
-                R.id.toggle_wifi -> {
-                    if (prefs.getBoolean(pref, true))
-                        item.setIcon(R.drawable.ic_wifi_on_24dp)
-                    else
-                        item.setIcon(R.drawable.ic_wifi_off_24dp)
-                    return@setOnMenuItemClickListener true
-                }
-                R.id.toggle_bluetooth -> {
-                    if (Version.isTiramisu) {
-                        Toast.makeText(
-                            this@CoverPreferences,
-                            R.string.tiramisu_bluetooth, Toast.LENGTH_SHORT
-                        ).show()
-                    } else if (Version.isSnowCone) {
-                        requestBluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                    } else {
-                        toggleBluetoothIcon(toolbar)
-                    }
-                    return@setOnMenuItemClickListener true
-                }
-                R.id.toggle_nfc -> {
-                    if (prefs.getBoolean(pref, true))
-                        item.setIcon(R.drawable.ic_nfc_on_24dp)
-                    else
-                        item.setIcon(R.drawable.ic_nfc_off_24dp)
-                    return@setOnMenuItemClickListener true
-                }
-                R.id.toggle_sound -> {
-                    if (prefs.getBoolean(pref, true))
-                        item.setIcon(R.drawable.ic_sound_on_24dp)
-                    else
-                        item.setIcon(R.drawable.ic_sound_off_24dp)
-                    return@setOnMenuItemClickListener true
-                }
-                R.id.toggle_dnd -> {
-                    if (prefs.getBoolean(pref, true))
-                        item.setIcon(R.drawable.ic_do_not_disturb_on_24dp)
-                    else
-                        item.setIcon(R.drawable.ic_do_not_disturb_off_24dp)
-                    return@setOnMenuItemClickListener true
-                }
-                R.id.toggle_torch -> {
-                    if (prefs.getBoolean(pref, true))
-                        item.setIcon(R.drawable.ic_flashlight_on_24dp)
-                    else
-                        item.setIcon(R.drawable.ic_flashlight_off_24dp)
-                    return@setOnMenuItemClickListener true
-                }
-                R.id.toggle_widgets -> {
-                    requestWidgets.launch(Manifest.permission.BIND_APPWIDGET)
-                    return@setOnMenuItemClickListener true
-                }
-                else -> {
-                    return@setOnMenuItemClickListener false
-                }
-            }
-        }
-
-        val wifi = toolbar.menu.findItem(R.id.toggle_wifi)
-        if (prefs.getBoolean(wifi.title?.toPref, true))
-            wifi.setIcon(R.drawable.ic_wifi_on_24dp)
-        else
-            wifi.setIcon(R.drawable.ic_wifi_off_24dp)
-
-        if (Version.isSnowCone) {
-            if (Version.isTiramisu || !hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
-                with(prefs.edit()) {
-                    putBoolean(toolbar.menu.findItem(R.id.toggle_bluetooth).title?.toPref, false)
-                    apply()
-                }
-            }
-        }
-
-        toggleBluetoothIcon(toolbar)
-
-        val nfc = toolbar.menu.findItem(R.id.toggle_nfc)
-        if (prefs.getBoolean(nfc.title?.toPref, true))
-            nfc.setIcon(R.drawable.ic_nfc_on_24dp)
-        else
-            nfc.setIcon(R.drawable.ic_nfc_off_24dp)
-
-        val sound = toolbar.menu.findItem(R.id.toggle_sound)
-        if (prefs.getBoolean(sound.title?.toPref, true))
-            sound.setIcon(R.drawable.ic_sound_on_24dp)
-        else
-            sound.setIcon(R.drawable.ic_sound_off_24dp)
-
-        val dnd = toolbar.menu.findItem(R.id.toggle_dnd)
-        if (prefs.getBoolean(dnd.title?.toPref, true))
-            dnd.setIcon(R.drawable.ic_do_not_disturb_on_24dp)
-        else
-            dnd.setIcon(R.drawable.ic_do_not_disturb_off_24dp)
-
-        val torch = toolbar.menu.findItem(R.id.toggle_torch)
-        if (prefs.getBoolean(torch.title?.toPref, true))
-            torch.setIcon(R.drawable.ic_flashlight_on_24dp)
-        else
-            torch.setIcon(R.drawable.ic_flashlight_off_24dp)
-
-        toggleWidgetsIcon(toolbar)
-
-        findViewById<LinearLayout>(R.id.menu_drawer).setOnClickListener {
-            if (drawer.isGone && (general.isVisible || notices.isVisible)) {
-                general.isGone = true
-                notices.isGone = true
-                drawer.postDelayed({
-                    drawer.isVisible = true
-                    nestedOptions.scrollToDescendant(drawer)
-                }, 100)
-            } else {
-                drawer.isGone = drawer.isVisible
-                nestedOptions.scrollToDescendant(drawer)
-            }
-        }
-        drawer.isGone = true
-
-        val fabSize = findViewById<AppCompatCheckBox>(R.id.fab_size_switch)
+        val fabSize = findViewById<Switch>(R.id.fab_size_switch)
         fabSize.isChecked = prefs.getBoolean(Preferences.prefTapper, false)
         fabSize.setOnCheckedChangeListener { _, isChecked ->
             with(prefs.edit()) {
@@ -658,7 +457,138 @@ class CoverPreferences : AppCompatActivity() {
             fabSize.isChecked = !fabSize.isChecked
         }
 
-        val vibration = findViewById<AppCompatCheckBox>(R.id.vibration_switch)
+        val clockSwitch = findViewById<Switch>(R.id.clock_switch)
+        clockSwitch.isChecked = prefs.getBoolean(Preferences.prefClockVisible, true)
+        clockSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(Preferences.prefClockVisible, isChecked).apply()
+        }
+        findViewById<View>(R.id.clock_setting_row).setOnClickListener {
+            clockSwitch.isChecked = !clockSwitch.isChecked
+        }
+
+        val dateSwitch = findViewById<Switch>(R.id.date_switch)
+        dateSwitch.isChecked = prefs.getBoolean(Preferences.prefDateVisible, true)
+        dateSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(Preferences.prefDateVisible, isChecked).apply()
+        }
+        findViewById<View>(R.id.date_setting_row).setOnClickListener {
+            dateSwitch.isChecked = !dateSwitch.isChecked
+        }
+
+        findViewById<Spinner>(R.id.clock_style_spinner).apply {
+            adapter = ArrayAdapter(
+                this@CoverPreferences, android.R.layout.simple_spinner_item,
+                resources.getStringArray(R.array.clock_style_options)
+            ).apply {
+                setDropDownViewResource(R.layout.dropdown_item_1)
+            }
+            setSelection(prefs.getInt(Preferences.prefClockStyle, 0).coerceIn(0, 2))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?, view: View?, position: Int, id: Long
+                ) {
+                    prefs.edit().putInt(Preferences.prefClockStyle, position).apply()
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+
+        findViewById<Spinner>(R.id.date_style_spinner).apply {
+            adapter = ArrayAdapter(
+                this@CoverPreferences, android.R.layout.simple_spinner_item,
+                resources.getStringArray(R.array.date_style_options)
+            ).apply {
+                setDropDownViewResource(R.layout.dropdown_item_1)
+            }
+            setSelection(prefs.getInt(Preferences.prefDateStyle, 0).coerceIn(0, 2))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?, view: View?, position: Int, id: Long
+                ) {
+                    prefs.edit().putInt(Preferences.prefDateStyle, position).apply()
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+
+        val homeGridSwitch = findViewById<Switch>(R.id.home_grid_switch)
+        val homeColumnsRow = findViewById<View>(R.id.home_columns_row)
+        homeGridSwitch.isChecked = prefs.getBoolean(Preferences.prefHomeGrid, true)
+        homeColumnsRow.isVisible = homeGridSwitch.isChecked
+        homeGridSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(Preferences.prefHomeGrid, isChecked).apply()
+            homeColumnsRow.isVisible = isChecked
+        }
+        findViewById<View>(R.id.home_grid_row).setOnClickListener {
+            homeGridSwitch.isChecked = !homeGridSwitch.isChecked
+        }
+
+        val homeColumnsBar = findViewById<SeekBar>(R.id.home_columns_bar)
+        val homeColumnsText = findViewById<TextView>(R.id.home_columns_text)
+        homeColumnsBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
+                homeColumnsText.text = getString(R.string.home_columns, progress.toString())
+                if (fromUser) prefs.edit()
+                    .putInt(Preferences.prefHomeColumns, progress).apply()
+            }
+
+            override fun onStartTrackingTouch(seek: SeekBar) {}
+            override fun onStopTrackingTouch(seek: SeekBar) {}
+        })
+        homeColumnsBar.progress =
+            prefs.getInt(Preferences.prefHomeColumns, 3).coerceIn(2, 4)
+
+        val iconSizeBar = findViewById<SeekBar>(R.id.icon_size_bar)
+        val iconSizeText = findViewById<TextView>(R.id.icon_size_text)
+        iconSizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
+                iconSizeText.text = getString(R.string.icon_size, progress.toString())
+                if (fromUser) prefs.edit().putInt(Preferences.prefIconSize, progress).apply()
+            }
+
+            override fun onStartTrackingTouch(seek: SeekBar) {}
+            override fun onStopTrackingTouch(seek: SeekBar) {}
+        })
+        iconSizeBar.progress = prefs.getInt(Preferences.prefIconSize, 40).coerceIn(24, 48)
+
+        val labelsSwitch = findViewById<Switch>(R.id.show_labels_switch)
+        labelsSwitch.isChecked = prefs.getBoolean(Preferences.prefShowLabels, true)
+        labelsSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(Preferences.prefShowLabels, isChecked).apply()
+        }
+        findViewById<View>(R.id.show_labels_row).setOnClickListener {
+            labelsSwitch.isChecked = !labelsSwitch.isChecked
+        }
+
+        val gridSpacingBar = findViewById<SeekBar>(R.id.grid_spacing_bar)
+        val gridSpacingText = findViewById<TextView>(R.id.grid_spacing_text)
+        gridSpacingBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
+                gridSpacingText.text = getString(R.string.grid_spacing, progress.toString())
+                if (fromUser) prefs.edit().putInt(Preferences.prefGridSpacing, progress).apply()
+            }
+
+            override fun onStartTrackingTouch(seek: SeekBar) {}
+            override fun onStopTrackingTouch(seek: SeekBar) {}
+        })
+        gridSpacingBar.progress = prefs.getInt(Preferences.prefGridSpacing, 4).coerceIn(0, 12)
+
+        val labelSizeBar = findViewById<SeekBar>(R.id.label_size_bar)
+        val labelSizeText = findViewById<TextView>(R.id.label_size_text)
+        labelSizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: SeekBar, progress: Int, fromUser: Boolean) {
+                labelSizeText.text = getString(R.string.label_size, progress.toString())
+                if (fromUser) prefs.edit().putInt(Preferences.prefLabelSize, progress).apply()
+            }
+
+            override fun onStartTrackingTouch(seek: SeekBar) {}
+            override fun onStopTrackingTouch(seek: SeekBar) {}
+        })
+        labelSizeBar.progress = prefs.getInt(Preferences.prefLabelSize, 12).coerceIn(10, 18)
+
+        val vibration = findViewById<Switch>(R.id.vibration_switch)
         vibration.isChecked = prefs.getBoolean(Preferences.prefReacts, true)
         vibration.setOnCheckedChangeListener { _, isChecked ->
             with(prefs.edit()) {
@@ -670,7 +600,7 @@ class CoverPreferences : AppCompatActivity() {
             vibration.isChecked = !vibration.isChecked
         }
 
-        val gestures = findViewById<AppCompatCheckBox>(R.id.gestures_switch)
+        val gestures = findViewById<Switch>(R.id.gestures_switch)
         gestures.isChecked = prefs.getBoolean(Preferences.prefSlider, true)
         gestures.setOnCheckedChangeListener { _, isChecked ->
             with(prefs.edit()) {
@@ -729,7 +659,7 @@ class CoverPreferences : AppCompatActivity() {
             DecimalFormatSymbols.getInstance().infinity).toString()
         setSuperscriptText(lengthText, R.string.options_length, textLength)
 
-        val search = findViewById<AppCompatCheckBox>(R.id.search_switch)
+        val search = findViewById<Switch>(R.id.search_switch)
         search.setOnCheckedChangeListener { _, isChecked ->
             with(prefs.edit()) {
                 putBoolean(Preferences.prefSearch, isChecked && keyboard?.isChecked == true)
@@ -762,7 +692,7 @@ class CoverPreferences : AppCompatActivity() {
             return@setOnLongClickListener true
         }
 
-        val radius = findViewById<AppCompatCheckBox>(R.id.radius_switch)
+        val radius = findViewById<Switch>(R.id.radius_switch)
         radius.isChecked = prefs.getBoolean(Preferences.prefRadius, true)
         radius.setOnCheckedChangeListener { _, isChecked ->
             with(prefs.edit()) {
@@ -797,29 +727,20 @@ class CoverPreferences : AppCompatActivity() {
             DecimalFormatSymbols.getInstance().infinity).toString()
         setSuperscriptText(timeoutText, R.string.options_timeout, textDelay)
 
-        val isGridView = prefs.getBoolean(Preferences.prefLayout, true)
-        findViewById<ToggleButton>(R.id.swapViewType).isChecked = isGridView
-        findViewById<ToggleButton>(R.id.swapViewType).setOnCheckedChangeListener { _, isChecked ->
+        val drawerGridSwitch = findViewById<Switch>(R.id.swapViewType)
+        drawerGridSwitch.isChecked = prefs.getBoolean(Preferences.prefLayout, true)
+        drawerGridSwitch.setOnCheckedChangeListener { _, isChecked ->
             with (prefs.edit()) {
                 putBoolean(Preferences.prefLayout, isChecked)
                 apply()
             }
         }
 
-        findViewById<LinearLayout>(R.id.menu_notices).setOnClickListener {
-            if (notices.isGone && (general.isVisible || drawer.isVisible)) {
-                general.isGone = true
-                drawer.isGone = true
-                notices.postDelayed({
-                    notices.isVisible = true
-                    nestedOptions.scrollToDescendant(notices)
-                }, 100)
-            } else {
-                notices.isGone = notices.isVisible
-                nestedOptions.scrollToDescendant(notices)
-            }
+        val recentSortSwitch = findViewById<Switch>(R.id.recent_sort_switch)
+        recentSortSwitch.isChecked = prefs.getBoolean(Preferences.prefRecentSort, true)
+        recentSortSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(Preferences.prefRecentSort, isChecked).apply()
         }
-        notices.isGone = true
 
         val dismissBar = findViewById<SeekBar>(R.id.dismiss_bar)
         val dismissText = findViewById<TextView>(R.id.dismiss_text)
@@ -872,53 +793,18 @@ class CoverPreferences : AppCompatActivity() {
                     }
                 }
             }
-            val unlisted = packageRetriever.getHiddenPackages()
-
             withContext(Dispatchers.Main) {
                 hiddenList = findViewById<RecyclerView>(R.id.app_toggle_list).apply {
                     layoutManager = LinearLayoutManager(this@CoverPreferences)
                     addItemDecoration(DividerItemDecoration(
                         this@CoverPreferences, DividerItemDecoration.VERTICAL
                     ))
-                    adapter = FilteredAppsAdapter(packageManager, packages, unlisted, prefs)
+                    adapter = FilteredAppsAdapter(packageManager, packages, prefs)
                     FastScrollerBuilder(this).build().setPadding(0, (-4).toPx,0,0)
                 }
             }
         }
 
-        findViewById<View>(R.id.list_divider).setOnTouchListener { v: View, event: MotionEvent ->
-            val y = event.y.toInt()
-            val srcHeight = nestedOptions.layoutParams.height
-            if (nestedOptions.layoutParams.height + y >= -0.5f) {
-                if (event.action == MotionEvent.ACTION_MOVE) {
-                    nestedOptions.layoutParams.height += y
-                    if (srcHeight != nestedOptions.layoutParams.height) nestedOptions.requestLayout()
-                } else if (event.action == MotionEvent.ACTION_UP) {
-                    if (nestedOptions.layoutParams.height + y < 0f) {
-                        nestedOptions.layoutParams.height = 0
-                    } else {
-                        val minHeight: Float = v.height + resources.getDimension(R.dimen.sliding_bar_margin)
-                        if (nestedOptions.layoutParams.height > coordinator.height - minHeight.toInt())
-                            nestedOptions.layoutParams.height = coordinator.height - minHeight.toInt()
-                    }
-                    if (srcHeight != nestedOptions.layoutParams.height) nestedOptions.requestLayout()
-                }
-            }
-            true
-        }
-
-        val mWebView = findViewById<WebView>(R.id.webview_wiki)
-        val webViewSettings: WebSettings = mWebView.settings
-        mWebView.isScrollbarFadingEnabled = true
-        webViewSettings.loadWithOverviewMode = true
-        webViewSettings.useWideViewPort = true
-        @SuppressLint("SetJavaScriptEnabled")
-        webViewSettings.javaScriptEnabled = true
-        webViewSettings.domStorageEnabled = true
-        webViewSettings.cacheMode = WebSettings.LOAD_NO_CACHE
-        webViewSettings.setSupportZoom(true)
-        webViewSettings.builtInZoomControls = true
-        mWebView.loadUrl("https://samsprung.github.io/launcher/")
     }
 
     private fun setAnimatedUpdateNotice() {
@@ -1051,33 +937,12 @@ class CoverPreferences : AppCompatActivity() {
     private val requestVoice = registerForActivityResult(
         ActivityResultContracts.RequestPermission()) { toggleVoiceIcon(it) }
 
-    private fun toggleBluetoothIcon(toolbar: Toolbar) {
-        val bluetooth = toolbar.menu.findItem(R.id.toggle_bluetooth)
-        if (prefs.getBoolean(bluetooth.title?.toPref, true))
-            bluetooth.setIcon(R.drawable.ic_bluetooth_on_24dp)
-        else
-            bluetooth.setIcon(R.drawable.ic_bluetooth_off_24dp)
-    }
-
     @SuppressLint("MissingPermission")
     private val requestBluetooth = registerForActivityResult(
         ActivityResultContracts.RequestPermission()) {
-        val toolbar = findViewById<Toolbar>(R.id.toolbar)
-        if (!it) {
-            with(prefs.edit()) {
-                putBoolean(toolbar.menu.findItem(R.id.toggle_bluetooth).title?.toPref, false)
-                apply()
-            }
-        }
-        toggleBluetoothIcon(toolbar)
-    }
-
-    private fun toggleWidgetsIcon(toolbar: Toolbar) {
-        val widgets = toolbar.menu.findItem(R.id.toggle_widgets)
-        if (prefs.getBoolean(widgets.title?.toPref, false))
-            widgets.setIcon(R.drawable.ic_widgets_24dp)
-        else
-            widgets.setIcon(R.drawable.ic_insert_page_break_24dp)
+        if (!it) prefs.edit().putBoolean("toggle_bluetooth", false).apply()
+        findViewById<Switch>(R.id.quick_bluetooth_switch).isChecked =
+            it && prefs.getBoolean("toggle_bluetooth", false)
     }
 
     private val requestNotification = registerForActivityResult(
@@ -1108,10 +973,10 @@ class CoverPreferences : AppCompatActivity() {
         val packageRetriever = PackageRetriever(this)
         CoroutineScope(Dispatchers.IO).launch {
             val packages = packageRetriever.getPackageList()
-            val unlisted = packageRetriever.getHiddenPackages()
             withContext(Dispatchers.Main) {
+                if (!this@CoverPreferences::hiddenList.isInitialized) return@withContext
                 val adapter = hiddenList.adapter as FilteredAppsAdapter
-                adapter.setPackages(packages, unlisted)
+                adapter.setPackages(packages)
                 adapter.notifyDataSetChanged()
             }
         }
@@ -1140,11 +1005,82 @@ class CoverPreferences : AppCompatActivity() {
 
     private val requestWidgets = registerForActivityResult(
         ActivityResultContracts.RequestPermission()) {
-        toggleWidgetsIcon(findViewById(R.id.toolbar))
+        if (!it) prefs.edit().putBoolean("toggle_widgets", false).apply()
+        findViewById<Switch>(R.id.quick_widgets_switch).isChecked =
+            prefs.getBoolean("toggle_widgets", false)
     }
 
-    fun openWikiDrawer() {
-        wikiDrawer.openDrawer(GravityCompat.START)
+    private fun configureQuickToggleSwitches() {
+        listOf(
+            R.id.quick_wifi_switch to ("toggle_wifi" to true),
+            R.id.quick_nfc_switch to ("toggle_nfc" to true),
+            R.id.quick_sound_switch to ("toggle_sound" to true),
+            R.id.quick_dnd_switch to ("toggle_dnd" to true),
+            R.id.quick_torch_switch to ("toggle_torch" to true)
+        ).forEach { (id, setting) ->
+            findViewById<Switch>(id).apply {
+                isChecked = prefs.getBoolean(setting.first, setting.second)
+                setOnCheckedChangeListener { _, isChecked ->
+                    prefs.edit().putBoolean(setting.first, isChecked).apply()
+                }
+            }
+        }
+
+        if (Version.isSnowCone &&
+            (Version.isTiramisu || !hasPermission(Manifest.permission.BLUETOOTH_CONNECT))
+        ) {
+            prefs.edit().putBoolean("toggle_bluetooth", false).apply()
+        }
+        findViewById<Switch>(R.id.quick_bluetooth_switch).apply {
+            isChecked = prefs.getBoolean("toggle_bluetooth", true)
+            setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked && Version.isTiramisu) {
+                    Toast.makeText(
+                        this@CoverPreferences, R.string.tiramisu_bluetooth, Toast.LENGTH_SHORT
+                    ).show()
+                    this.isChecked = false
+                    return@setOnCheckedChangeListener
+                }
+                prefs.edit().putBoolean("toggle_bluetooth", isChecked).apply()
+                if (isChecked && Version.isSnowCone) {
+                    requestBluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                }
+            }
+        }
+
+        findViewById<Switch>(R.id.quick_widgets_switch).apply {
+            isChecked = prefs.getBoolean("toggle_widgets", false)
+            setOnCheckedChangeListener { _, isChecked ->
+                prefs.edit().putBoolean("toggle_widgets", isChecked).apply()
+                if (isChecked) requestWidgets.launch(Manifest.permission.BIND_APPWIDGET)
+            }
+        }
+    }
+
+    fun openWiki() {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://samsprung.github.io/launcher/")))
+    }
+
+    private fun showSettingsPage(position: Int) {
+        settingsPages.forEachIndexed { index, page ->
+            page.isVisible = index == position
+        }
+        settingsTabs.getTabAt(position)?.customView?.let { tabView ->
+            (tabView as? TextView)?.setTextColor(
+                MaterialColors.getColor(tabView, R.attr.colorPrimary)
+            )
+        }
+        settingsTabs.tabCount.let { count ->
+            for (index in 0 until count) {
+                if (index != position) {
+                    (settingsTabs.getTabAt(index)?.customView as? TextView)?.setTextColor(
+                        MaterialColors.getColor(
+                            settingsTabs, android.R.attr.textColorSecondary
+                        )
+                    )
+                }
+            }
+        }
     }
 
     private fun setSuperscriptText(view: TextView, resource: Int, value: String) {
@@ -1241,46 +1177,14 @@ class CoverPreferences : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == android.R.id.home) {
-            if (wikiDrawer.isDrawerOpen(GravityCompat.START)) {
-                wikiDrawer.closeDrawer(GravityCompat.START)
-            } else {
-                wikiDrawer.openDrawer(GravityCompat.START)
-            }
+            finish()
+            return true
         }
         return super.onOptionsItemSelected(item)
     }
 
-    private var widgetNotice : Snackbar? = null
-
     override fun onStart() {
         super.onStart()
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when {
-                    wikiDrawer.isDrawerOpen(GravityCompat.START) ->
-                        wikiDrawer.closeDrawer(GravityCompat.START)
-                    null == widgetNotice -> {
-                        if (mainSwitch?.isChecked == true) {
-                            finish()
-                        } else {
-                            val social = findViewById<LinearLayout>(R.id.social_menu)
-                            widgetNotice = IconifiedSnackbar(
-                                this@CoverPreferences, social
-                            ).buildTickerBar(
-                                getString(R.string.cover_switch_warning), Snackbar.LENGTH_INDEFINITE)
-                            social.postDelayed({
-                                widgetNotice?.show()
-                            }, 250)
-                        }
-                    }
-                    else -> {
-                        widgetNotice?.dismiss()
-                        finish()
-                    }
-                }
-            }
-        })
 
         try {
             ScaledContext(this).cover().run {
@@ -1291,14 +1195,6 @@ class CoverPreferences : AppCompatActivity() {
                 this@CoverPreferences, R.string.display_unavailable, Toast.LENGTH_SHORT
             ).show()
         }
-        if (!prefs.getBoolean(Preferences.prefWarned, false)) {
-            wikiDrawer.openDrawer(GravityCompat.START)
-            with(prefs.edit()) {
-                putBoolean(Preferences.prefWarned, true)
-                apply()
-            }
-        }
-
         requestWallpaper.launch(
             if (Version.isTiramisu) {
                 arrayOf(
