@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/rebuild-from-upstream.yml"
+      - "app/build.gradle"
   workflow_dispatch:
 
 permissions:
