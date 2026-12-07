@@ -61,6 +61,27 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
+      - name: Install and smoke-test GitHub APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            set -euo pipefail
+            APK="$(find app/build/outputs/apk/github/debug -name '*.apk' -print -quit)"
+            test -n "$APK"
+            echo "Testing $APK"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+            adb install -r "$APK"
+            adb shell am force-stop com.eightbit.samsprung
+            adb shell monkey -p com.eightbit.samsprung -c android.intent.category.LAUNCHER 1
+            sleep 10
+            if adb logcat -d -s AndroidRuntime:E | grep -q "FATAL EXCEPTION"; then
+              adb logcat -d -s AndroidRuntime:E
+              exit 1
+            fi
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity'
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
