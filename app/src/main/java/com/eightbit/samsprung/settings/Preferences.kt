@@ -8,6 +8,7 @@ object Preferences {
     const val prefAlphas: String = "prefAlphas"
     const val prefWarned: String = "prefWarned"
     const val prefViewer: String = "prefViewer"
+    const val prefCoverViewer: String = "prefCoverViewer"
     const val prefFavorites: String = "prefFavorites"
     const val prefSlider: String = "prefSlider"
     const val prefShifts: String = "prefShifts"

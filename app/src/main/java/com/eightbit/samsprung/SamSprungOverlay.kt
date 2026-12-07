@@ -611,7 +611,7 @@ class SamSprungOverlay : AppCompatActivity() {
                 getSearchView()?.isGone = position != CoverStateAdapter.APP_DRAWER_PAGE
                 setScreenTimeout(findViewById(R.id.bottom_sheet_main))
                 with(prefs.edit()) {
-                    putInt(Preferences.prefViewer, position)
+                    putInt(Preferences.prefCoverViewer, position)
                     apply()
                 }
             }
@@ -675,12 +675,22 @@ class SamSprungOverlay : AppCompatActivity() {
                             fakeOverlay.visibility = View.GONE
                             menuButton.hide()
                             coordinator.visibility = View.VISIBLE
-                            val savedIndex = prefs.getInt(Preferences.prefViewer, CoverStateAdapter.HOME_PAGE)
-                            val index = when {
-                                savedIndex == 1 -> CoverStateAdapter.APP_DRAWER_PAGE
-                                savedIndex >= CoverStateAdapter.APP_DRAWER_PAGE -> savedIndex + 1
-                                else -> CoverStateAdapter.HOME_PAGE
-                            }
+                            val index = prefs.getInt(
+                                Preferences.prefCoverViewer,
+                                when (val legacyIndex = prefs.getInt(
+                                    Preferences.prefViewer, CoverStateAdapter.HOME_PAGE
+                                )) {
+                                    1 -> CoverStateAdapter.APP_DRAWER_PAGE
+                                    in CoverStateAdapter.APP_DRAWER_PAGE until
+                                            CoverStateAdapter.FIRST_PANEL_PAGE ->
+                                        CoverStateAdapter.FIRST_PANEL_PAGE
+                                    else -> if (legacyIndex >= CoverStateAdapter.FIRST_PANEL_PAGE) {
+                                        legacyIndex + 1
+                                    } else {
+                                        CoverStateAdapter.HOME_PAGE
+                                    }
+                                }
+                            )
                             viewPager.setCurrentItem(index, false)
                         }
                     }
