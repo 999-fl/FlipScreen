@@ -41,11 +41,11 @@ import com.eightbit.samsprung.drawer.panels.WidgetSettings.Favorites;
 import java.util.ArrayList;
 
 public class WidgetProvider extends ContentProvider {
-    private static final String DATABASE_NAME = "samsprung.db";
+    private static final String DATABASE_NAME = "flipscreen.db";
     
     private static final int DATABASE_VERSION = 6;
 
-    static final String AUTHORITY = "com.eightbit.samsprung.drawer.panels";
+    static final String AUTHORITY = "app.flipscreen.launcher.widgets";
     static final String EXTRA_BIND_SOURCES = AUTHORITY + ".bindsources";
     static final String EXTRA_BIND_TARGETS = AUTHORITY + ".bindtargets";
     
