@@ -13,7 +13,7 @@
 
     <string name="config_options">Compatibility</string>
     <string name="options_keyboard">Keyboard / IME</string>
-    <string name="details_keyboard">$1.99 can keep development active</string>
+    <string name="details_keyboard">Install an optional keyboard for text input</string>
 
     <string name="general_options">Cover Settings</string>
     <string name="options_placement">Icon Alignment</string>
@@ -44,11 +44,6 @@
 
     <string name="visibility_options">Hide / Show Apps</string>
 
-    <string name="donate_link">Donate</string>
-    <string name="google_link">Donate with Google Play</string>
-    <string name="sponsor_link">Sponsor on GitHub</string>
-    <string name="paypal_link">Donate with PayPal</string>
-    <string name="cancel_link">Cancel Subscription</string>
     <string name="logcat_link">Problem?</string>
     <string name="logcat_crash">ERROR! Submit a log?</string>
 
@@ -72,9 +67,6 @@
 
     <string name="loading_text">Loading&#8230;</string>
 
-    <string name="sub_button">%1$s Monthly Donation</string>
-    <string name="iap_button">%1$s One-Time Donation</string>
-    <string name="donation_thanks">Thanks for supporting TooUI!</string>
 
     <string name="menu_recent">Recent</string>
     <string name="menu_home">Home</string>
