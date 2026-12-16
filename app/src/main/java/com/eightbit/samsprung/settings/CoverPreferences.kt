@@ -916,7 +916,7 @@ class CoverPreferences : AppCompatActivity() {
         webViewSettings.cacheMode = WebSettings.LOAD_NO_CACHE
         webViewSettings.setSupportZoom(true)
         webViewSettings.builtInZoomControls = true
-        mWebView.loadUrl("https://samsprung.github.io/launcher/")
+        mWebView.loadDataWithBaseURL(null, "<html><body style=\"font-family:sans-serif;padding:20px\"><h2>FlipScreen</h2><p>Cover screen launcher settings and help.</p><p>This product includes software developed by AbandonedCart. See the included licence for required notices.</p></body></html>", "text/html", "UTF-8", null)
     }
 
     private fun setAnimatedUpdateNotice() {
