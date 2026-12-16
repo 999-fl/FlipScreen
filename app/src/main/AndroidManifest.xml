@@ -71,6 +71,7 @@
         android:theme="@style/Theme.SecondScreen">
         <meta-data
             android:name="android.supports_size_changes" android:value="true" />
+        <activity android:name=".settings.PreviewActivity" android:exported="false" android:label="@string/preview_title" />
         <activity
             android:name=".settings.CoverPreferences"
             android:launchMode="singleTop"
