@@ -110,7 +110,6 @@ class CoverPreferences : AppCompatActivity() {
 
     private lateinit var hiddenList: RecyclerView
 
-    private val donationManager = DonationManager(this)
 
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,8 +133,6 @@ class CoverPreferences : AppCompatActivity() {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP
         )
 
-        donationManager.retrieveDonationMenu()
-
         coordinator = findViewById(R.id.coordinator)
         findViewById<BlurView>(R.id.blurContainer).setupWith(coordinator)
             .setFrameClearDrawable(coordinator.background)
@@ -148,8 +145,9 @@ class CoverPreferences : AppCompatActivity() {
             wikiDrawer.openDrawer(GravityCompat.START)
         }
 
-        val googlePlay = findViewById<LinearLayout>(R.id.button_donate)
-        googlePlay.setOnClickListener { donationManager.onSendDonationClicked() }
+        findViewById<LinearLayout>(R.id.preview_button).setOnClickListener {
+            startActivity(Intent(this, PreviewActivity::class.java))
+        }
 
         findViewById<LinearLayout>(R.id.logcat).setOnClickListener {
             if (updateManager?.hasPendingUpdate() == true) {
@@ -918,7 +916,7 @@ class CoverPreferences : AppCompatActivity() {
         webViewSettings.cacheMode = WebSettings.LOAD_NO_CACHE
         webViewSettings.setSupportZoom(true)
         webViewSettings.builtInZoomControls = true
-        mWebView.loadUrl("https://samsprung.github.io/launcher/")
+        mWebView.loadDataWithBaseURL(null, "<html><body style=\"font-family:sans-serif;padding:20px\"><h2>FlipScreen</h2><p>Cover screen launcher settings and help.</p><p>This product includes software developed by AbandonedCart. See the included licence for required notices.</p></body></html>", "text/html", "UTF-8", null)
     }
 
     private fun setAnimatedUpdateNotice() {
@@ -936,7 +934,7 @@ class CoverPreferences : AppCompatActivity() {
             buildInfo.startAnimation(anim)
             findViewById<LinearLayout>(R.id.build_layout).setOnClickListener {
                 buildIcon.setImageDrawable(ContextCompat.getDrawable(
-                    this@CoverPreferences, R.drawable.ic_github_octocat_24dp))
+                    this@CoverPreferences, R.drawable.ic_software_update_24))
                 anim.cancel()
                 buildInfo.setTextColor(colorStateList)
                 updateManager?.onUpdateRequested()

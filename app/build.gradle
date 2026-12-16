@@ -5,7 +5,7 @@ plugins {
 
 android {
     defaultConfig {
-        applicationId 'com.eightbit.samsprung'
+        applicationId 'app.flipscreen.launcher'
         compileSdk 35
         minSdk 30
         targetSdk 35
@@ -27,7 +27,7 @@ android {
         project.archivesBaseName = "${rootProject.name}-${commit}"
     }
 
-    namespace defaultConfig.applicationId
+    namespace 'com.eightbit.samsprung'
 
     flavorDimensions += "source"
     productFlavors {
@@ -120,7 +120,6 @@ dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'androidx.window:window-java:1.3.0'
 
-    implementation 'com.android.billingclient:billing:7.1.1'
 
     implementation 'com.github.8bitdream:AndroidFastScroll:3453c46352'
 

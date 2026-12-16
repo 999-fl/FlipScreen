@@ -1,15 +1,18 @@
 # FlipScreen
 
-Independent SamSprung-derived cover-screen launcher for Samsung Galaxy Z Flip4.
+A clean, free, ad-free cover-screen launcher for Samsung Galaxy Z Flip devices.
 
-## Goal
-Make the closed cover screen behave like a compact Android phone: clean home screen, fast swipe-up app drawer, favourites, and normal app launching/use. Root-free and ad-free.
+## Product goals
+- Every included feature is available without payment, subscriptions, donations or sponsorship.
+- No advertising, tracking SDKs, sponsor links or account requirement.
+- A live, interactive cover-screen preview that updates while appearance settings change.
+- Fast app drawer with favourites, search, folders, flexible grids and gesture controls.
+- Themes, colours, icon sizing, wallpaper controls, notifications and widget support.
+- Local settings backup and restore.
 
 ## Target device
 - Samsung Galaxy Z Flip4 (SM-F721B)
 - Android 16 / One UI 8
 
-## Attribution
-Based on SamSprung TooUI: https://github.com/SamSprung/SamSprung-TooUI (launcher branch). See LICENSE for upstream terms.
-
-This repository is a reconstruction from upstream. It is not the missing local commit from the original workstation.
+## Legal notice
+This project contains code derived from SamSprung TooUI. This product includes software developed by AbandonedCart. The upstream licence and required notices are retained in `LICENSE`. The FlipScreen name and interface are independent project branding; no endorsement by upstream contributors is implied.

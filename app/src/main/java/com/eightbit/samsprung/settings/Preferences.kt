@@ -1,7 +1,7 @@
 package com.eightbit.samsprung.settings
 
 object Preferences {
-    const val prefsValue: String = "samsprung.preferences"
+    const val prefsValue: String = "flipscreen.preferences"
     const val prefLayout: String = "prefLayout"
     const val prefHidden: String = "prefHidden"
     const val prefColors: String = "prefColors"

@@ -44,11 +44,6 @@
 
     <string name="visibility_options">Nascondi / Mostra applicazioni</string>
 
-    <string name="donate_link">Donazione</string>
-    <string name="google_link">Donazione con Google Play</string>
-    <string name="sponsor_link">Sponsorizzare su GitHub</string>
-    <string name="paypal_link">Donazione con PayPal</string>
-    <string name="cancel_link">Annullamento dell\'abbonamento</string>
     <string name="logcat_link">Problema?</string>
     <string name="logcat_crash">ERRORE! Invia un log?</string>
 
@@ -72,9 +67,6 @@
 
     <string name="loading_text">Caricamento&#8230;</string>
 
-    <string name="sub_button">%1$s Donazione mensile</string>
-    <string name="iap_button">%1$s Donazione una tantum</string>
-    <string name="donation_thanks">Grazie per aver sostenuto TooUI!</string>
 
     <string name="menu_recent">Recenti</string>
     <string name="menu_home">Casa</string>
@@ -92,7 +84,7 @@
     <string name="tiramisu_bluetooth">Bluetooth limitato (Android 13)</string>
 
     <string name="incompatibility_warning">SamSprung non è compatibile con le applicazioni che bloccano l\'intero schermo.\nPer continuare, rimuovere o disattivare questa applicazione.</string>
-    <string name="cover_switch_warning">L\'interruttore principale deve essere abilitato per apparire sulla copertina.\nPremere nuovamente il tasto indietro per uscire da SamSprung TooUI.</string>
+    <string name="cover_switch_warning">L\'interruttore principale deve essere abilitato per apparire sulla copertina.\nPremere nuovamente il tasto indietro per uscire da FlipScreen.</string>
 
     <string name="display_unavailable">Richiede più di un display!</string>
 

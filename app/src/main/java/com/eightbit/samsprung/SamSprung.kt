@@ -24,7 +24,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import kotlin.system.exitProcess
 
-const val organization = "SamSprung"
+const val organization = "FlipScreen"
 
 class SamSprung : Application() {
 
@@ -45,14 +45,8 @@ class SamSprung : Application() {
         const val request_code = 8675309
         const val notification = request_code.toString()
 
-        var hasSubscription = false
-
         private const val commitHash = "#${BuildConfig.COMMIT}"
-        val versionLabel = "$organization ${BuildConfig.VERSION_NAME} (${
-            if (BuildConfig.GOOGLE_PLAY) "Play" else "GitHub"
-        } ${
-            if (BuildConfig.BUILD_TYPE == "release") "Release" else "Debug"
-        }) $commitHash"
+        val versionLabel = "$organization ${BuildConfig.VERSION_NAME} (${if (BuildConfig.BUILD_TYPE == "release") "Release" else "Debug"}) $commitHash"
     }
 
     override fun onCreate() {

@@ -16,7 +16,6 @@ package com.eightbit.io
 
 import android.annotation.SuppressLint
 import android.content.*
-import android.net.Uri
 import android.os.Build
 import com.eightbit.samsprung.BuildConfig
 import com.eightbit.samsprung.R
@@ -64,38 +63,23 @@ class Debug(private var context: Context) {
         return log
     }
 
-    private fun setEmailParams(action: String, subject: String, text: String): Intent {
-        return Intent(action).apply {
-            data = Uri.parse("mailto:")
-            putExtra(Intent.EXTRA_EMAIL, arrayOf("samsprungtoo@gmail.com"))
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-    }
-
     private fun submitLogcat(context: Context, logText: String) {
         val subject = context.getString(R.string.git_issue_title, BuildConfig.COMMIT)
         with (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager) {
             setPrimaryClip(ClipData.newPlainText(subject, logText))
         }
 
-        try {
-            val emailIntent: Intent = setEmailParams(Intent.ACTION_SENDTO, subject, logText)
-            context.startActivity(Intent.createChooser(
-                emailIntent, context.getString(R.string.logcat_crash)
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            try {
-                val emailIntent = setEmailParams(Intent.ACTION_SEND, subject, logText)
-                context.startActivity(Intent.createChooser(
-                    emailIntent, context.getString(R.string.logcat_crash)
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)))
-                } catch (_: Exception) { }
-            }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, logText)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        try {
+            context.startActivity(Intent.createChooser(
+                shareIntent, context.getString(R.string.logcat_crash)
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) { }
     }
 
     fun processException(isSecureDevice: Boolean, exception: String) {
