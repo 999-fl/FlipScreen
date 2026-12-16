@@ -934,7 +934,7 @@ class CoverPreferences : AppCompatActivity() {
             buildInfo.startAnimation(anim)
             findViewById<LinearLayout>(R.id.build_layout).setOnClickListener {
                 buildIcon.setImageDrawable(ContextCompat.getDrawable(
-                    this@CoverPreferences, R.drawable.ic_github_octocat_24dp))
+                    this@CoverPreferences, R.drawable.ic_software_update_24))
                 anim.cancel()
                 buildInfo.setTextColor(colorStateList)
                 updateManager?.onUpdateRequested()
