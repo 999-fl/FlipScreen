@@ -44,6 +44,7 @@
 
     <string name="visibility_options">Hide / Show Apps</string>
 
+    <string name="preview_title">Live Preview</string>
     <string name="logcat_link">Problem?</string>
     <string name="logcat_crash">ERROR! Submit a log?</string>
 
