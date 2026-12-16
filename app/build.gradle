@@ -5,7 +5,7 @@ plugins {
 
 android {
     defaultConfig {
-        applicationId 'com.eightbit.samsprung'
+        applicationId 'app.flipscreen.launcher'
         compileSdk 35
         minSdk 30
         targetSdk 35
@@ -27,7 +27,7 @@ android {
         project.archivesBaseName = "${rootProject.name}-${commit}"
     }
 
-    namespace defaultConfig.applicationId
+    namespace 'com.eightbit.samsprung'
 
     flavorDimensions += "source"
     productFlavors {
