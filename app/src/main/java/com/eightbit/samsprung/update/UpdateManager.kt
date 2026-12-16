@@ -209,6 +209,6 @@ class UpdateManager(private var activity: AppCompatActivity) {
     }
 
     companion object {
-        private const val repo = "https://api.github.com/repos/SamSprung/SamSprung-TooUI/releases/tags/sideload"
+        private const val repo = "https://api.github.com/repos/999-fl/FlipScreen/releases/tags/sideload"
     }
 }
