@@ -145,6 +145,10 @@ class CoverPreferences : AppCompatActivity() {
             wikiDrawer.openDrawer(GravityCompat.START)
         }
 
+        findViewById<LinearLayout>(R.id.preview_button).setOnClickListener {
+            startActivity(Intent(this, PreviewActivity::class.java))
+        }
+
         findViewById<LinearLayout>(R.id.logcat).setOnClickListener {
             if (updateManager?.hasPendingUpdate() == true) {
                 IconifiedSnackbar(this).buildTickerBar(
