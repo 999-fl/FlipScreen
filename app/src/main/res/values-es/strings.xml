@@ -44,11 +44,6 @@
 
     <string name="visibility_options">Ocultar / Mostrar aplicaciones</string>
 
-    <string name="donate_link">Donar</string>
-    <string name="google_link">Donar con Google Play</string>
-    <string name="sponsor_link">Patrocinar en GitHub</string>
-    <string name="paypal_link">Donar con PayPal</string>
-    <string name="cancel_link">Cancelar suscripción</string>
     <string name="logcat_link">¿Algún problema?</string>
     <string name="logcat_crash">¡ERROR! ¿Enviar un registro?</string>
 
@@ -72,9 +67,6 @@
 
     <string name="loading_text">Cargando&#8230;</string>
 
-    <string name="sub_button">%1$s Donación mensual</string>
-    <string name="iap_button">%1$s Donación única</string>
-    <string name="donation_thanks">¡Gracias por apoyar TooUI!</string>
 
     <string name="menu_recent">Reciente</string>
     <string name="menu_home">Inicio</string>
@@ -92,14 +84,14 @@
     <string name="tiramisu_bluetooth">Bluetooth restringido (Android 13)</string>
 
     <string name="incompatibility_warning">SamSprung no es compatible con aplicaciones que bloquean toda la pantalla.\nPor favor, elimina o desactiva esta aplicación para continuar.</string>
-    <string name="cover_switch_warning">El interruptor principal debe estar activado para que aparezca en la cubierta.\NPulsa de nuevo el botón atrás para salir de SamSprung TooUI.</string>
+    <string name="cover_switch_warning">El interruptor principal debe estar activado para que aparezca en la cubierta.\NPulsa de nuevo el botón atrás para salir de FlipScreen.</string>
 
     <string name="display_unavailable">¡Necesita más de una pantalla!</string>
 
     <string name="main_screen_required">Abre el dispositivo para continuar</string>
     <string name="incompatible_fragment">El panel no se puede borrar</string>
 
-    <string name="accessibility_directions">Pulsa confirmar para abrir Accesibilidad\nAplicaciones instaladas -&gt; SamSprung Navigation\n -&gt; Activar -&gt; Permitir para habilitar.</string>
+    <string name="accessibility_directions">Pulsa confirmar para abrir Accesibilidad\nAplicaciones instaladas -&gt; FlipScreen Navigation\n -&gt; Activar -&gt; Permitir para habilitar.</string>
     <string name="accessibility_service">Navegación SamSprung</string>
     <string name="accessibility_details">Habilitar acción de navegación virtual y soporte de hardware.</string>
 
