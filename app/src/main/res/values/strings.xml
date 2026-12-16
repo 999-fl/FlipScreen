@@ -84,16 +84,16 @@
 
     <string name="tiramisu_bluetooth">Bluetooth restricted (Android 13)</string>
 
-    <string name="incompatibility_warning">SamSprung is not compatible with apps that block the entire screen.\nPlease remove or disable this app to continue.</string>
-    <string name="cover_switch_warning">Main switch must be enabled to appear on cover.\nPress back button again to exit SamSprung TooUI.</string>
+    <string name="incompatibility_warning">FlipScreen is not compatible with apps that block the entire screen.\nPlease remove or disable this app to continue.</string>
+    <string name="cover_switch_warning">Main switch must be enabled to appear on cover.\nPress back button again to exit FlipScreen.</string>
 
     <string name="display_unavailable">Requires more than one display!</string>
 
     <string name="main_screen_required">Open device to continue</string>
     <string name="incompatible_fragment">Panel cannot be deleted</string>
 
-    <string name="accessibility_directions">Click confirm to open Accessibility\n\nInstalled apps -> SamSprung Navigation\n&#160;&#160;&#160;&#160;-> Toggle switch on -> Allow to enable.</string>
-    <string name="accessibility_service">SamSprung Navigation</string>
+    <string name="accessibility_directions">Click confirm to open Accessibility\n\nInstalled apps -> FlipScreen Navigation\n&#160;&#160;&#160;&#160;-> Toggle switch on -> Allow to enable.</string>
+    <string name="accessibility_service">FlipScreen Navigation</string>
     <string name="accessibility_details">Enable virtual navigation action and hardware support.</string>
 
     <string name="btn_close_tip">Close Launcher</string>
